@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nefon-skydive"
+version = "0.2.0"
+description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) MCP plugin powered by Nefon DeepSeek-V4.1-Flash"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "catonooka" },
+]
+keywords = ["cua", "computer-use", "skydive", "skyvern", "mcp", "deepseek", "dsh", "nefon", "macos", "playwright"]
+dependencies = [
+  "numpy>=1.24",
+  "pillow>=10.0",
+  "playwright>=1.45",
+  "pyobjc-framework-Quartz>=10.0; sys_platform == 'darwin'",
+  "pyobjc-framework-Cocoa>=10.0; sys_platform == 'darwin'",
+  "pyobjc-framework-ApplicationServices>=10.0; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+nefon-skydive = "nefon_skydive.cli:main"
+nefon-skydive-mcp = "nefon_skydive.mcp_server:main"
+nefon-skydive-doctor = "nefon_skydive.doctor:main"
+
+[project.urls]
+Homepage = "https://github.com/catonooka/nefon-skydive"
+Repository = "https://github.com/catonooka/nefon-skydive"
+"Nefon Inference Engine" = "https://github.com/catonooka/nefon"
+
+[tool.setuptools.packages.find]
+include = ["nefon_skydive*"]
+
+[tool.setuptools.package-data]
+nefon_skydive = ["dom_engine.js"]

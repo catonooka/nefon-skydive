@@ -1,0 +1,30 @@
+# DeepSeek Harness (dsh) plugin patch for nefon-skydive (macOS Desktop + Skyvern 2.0 Web CUA)
+#
+# Copy to ~/.dsh/patches/skydive.yml and adjust `command` to your venv path
+# (or run scripts/install_mac_dsh.sh which generates this automatically).
+#
+# Usage:
+#   dsh tui --patch ~/.dsh/patches/skydive.yml
+#   dsh web --patch ~/.dsh/patches/skydive.yml
+#   dsh headless --patch ~/.dsh/patches/skydive.yml --permission-mode danger-full-access "Open Safari and search..."
+- insert:
+    - id: mcp-skydive
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: skydive
+        transport: stdio
+        command: nefon-skydive-mcp
+        args: []
+        env:
+          # Point to your Nefon server (e.g. Cloudflare Tunnel URL https://nefon.example.com)
+          NEFON_BASE_URL: http://127.0.0.1:8080
+          # Set 0 on macOS to watch Playwright Chrome live; 1 for headless background browser
+          SKYDIVE_HEADLESS: '0'
+          # Freefall-style zero-mouse-hijack AXPress on macOS where supported
+          SKYDIVE_BACKGROUND_MODE: '1'
+          # OpenSky-style Safety Gate pausing on destructive clicks (Delete/Pay/Empty Trash)
+          SKYDIVE_SAFE_MODE: '1'
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000
+        toolLoading: eager
+        failOnStartupError: true

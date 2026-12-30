@@ -1,0 +1,3695 @@
+{
+  "passed": 15,
+  "total": 16,
+  "pass_rate_pct": 93.8,
+  "total_wall_s": 280.9,
+  "total_steps": 60,
+  "avg_sec_per_step": 4.68,
+  "total_s1": 58,
+  "total_s2": 2,
+  "config": {
+    "two_brain": true,
+    "validator": true,
+    "s1_detail": "low",
+    "s2_detail": "high"
+  },
+  "tasks": [
+    {
+      "goal": "Dismiss any blocking cookie/promo popups, then submit a Priority Ticket with Contact Email='sre@nefon.ai', Incident Code='INC-4090', and Severity='Critical'.",
+      "url": "http://127.0.0.1:46831/t01",
+      "status": "done",
+      "final_answer": "Submitted Priority Ticket successfully: Ticket Confirmed: INC-4090 (critical) for sre@nefon.ai.",
+      "steps": 4,
+      "total_wall_s": 16.79,
+      "s1_calls": 4,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Dismiss cookie banner first via Reject Optional.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 6050.4,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1911,
+            "cached_tokens": 0,
+            "completion_tokens": 48,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 12.4,
+            "capture_ms": 20.9,
+            "act_ms": 90.9,
+            "settle_ms": 174.7,
+            "diff_ms": 46.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T01_cookie_modal_trap/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 96.08125,
+            "added_labels": [
+              "button:No Thanks, Close"
+            ],
+            "removed_labels": [
+              "button:Accept Essential",
+              "button:Reject Optional"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Dismiss digest popup first.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 2615.2,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1905,
+            "cached_tokens": 1233,
+            "completion_tokens": 37,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 2.9,
+            "capture_ms": 23.0,
+            "act_ms": 52.3,
+            "settle_ms": 131.5,
+            "diff_ms": 37.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T01_cookie_modal_trap/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 94.13125,
+            "added_labels": [
+              "button:Submit Priority Ticket",
+              "input:Contact Email",
+              "input:Incident Code",
+              "select:Severity"
+            ],
+            "removed_labels": [
+              "button:No Thanks, Close"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Fill all fields and submit in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "sre@nefon.ai"
+            },
+            {
+              "type": "fill",
+              "id": 2,
+              "text": "INC-4090"
+            },
+            {
+              "type": "select",
+              "id": 3,
+              "value": "Critical"
+            },
+            {
+              "type": "click",
+              "id": 4
+            }
+          ],
+          "llm": {
+            "llm_ms": 3488.2,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1961,
+            "cached_tokens": 1233,
+            "completion_tokens": 86,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.9,
+            "capture_ms": 25.2,
+            "act_ms": 36.2,
+            "settle_ms": 131.1,
+            "diff_ms": 36.8
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T01_cookie_modal_trap/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "pw_fill",
+              "value": "sre@nefon.ai"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 2,
+              "method": "pw_fill",
+              "value": "INC-4090"
+            },
+            {
+              "ok": true,
+              "action": "select",
+              "id": 3,
+              "method": "js_select",
+              "selected": "Critical"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 4,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.70625,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Contact Email=sre@nefon.ai",
+              "input:Incident Code=INC-4090",
+              "select:Severity=Critical"
+            ],
+            "new_alerts": [
+              "Ticket Confirmed: INC-4090 (critical)"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Ticket confirmed with exact values.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3088.1,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2072,
+            "cached_tokens": 1233,
+            "completion_tokens": 56,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.9,
+            "capture_ms": 24.9,
+            "act_ms": 255.2,
+            "settle_ms": 137.2,
+            "diff_ms": 39.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T01_cookie_modal_trap/step_04.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Ticket Confirmed: INC-4090 (critical))",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T01_cookie_modal_trap",
+      "passed": true,
+      "grade_detail": "state={'email': 'sre@nefon.ai', 'code': 'INC-4090', 'severity': 'critical'}"
+    },
+    {
+      "goal": "Complete and submit the Workspace Onboarding Form: Full Name='Linh Nguyen', Work Email='linh@nefon.ai', Organization='Nefon Labs', Launch Date='2027-03-15', Plan Tier='Scale Pro', Seat Count=18, check the Enterprise SLA checkbox, and click Create Workspace.",
+      "url": "http://127.0.0.1:46831/t02",
+      "status": "done",
+      "final_answer": "Workspace Created: Nefon Labs on Scale Pro (18 seats)",
+      "steps": 4,
+      "total_wall_s": 16.17,
+      "s1_calls": 4,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Fill text fields and open tier dropdown in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "Linh Nguyen"
+            },
+            {
+              "type": "fill",
+              "id": 2,
+              "text": "linh@nefon.ai"
+            },
+            {
+              "type": "fill",
+              "id": 3,
+              "text": "Nefon Labs"
+            },
+            {
+              "type": "fill",
+              "id": 4,
+              "text": "2027-03-15"
+            },
+            {
+              "type": "fill",
+              "id": 6,
+              "text": "18"
+            },
+            {
+              "type": "click",
+              "id": 5
+            }
+          ],
+          "llm": {
+            "llm_ms": 4232.0,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2018,
+            "cached_tokens": 1233,
+            "completion_tokens": 121,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.8,
+            "capture_ms": 32.6,
+            "act_ms": 98.3,
+            "settle_ms": 193.5,
+            "diff_ms": 41.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T02_multi_field_form/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "pw_fill",
+              "value": "Linh Nguyen"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 2,
+              "method": "pw_fill",
+              "value": "linh@nefon.ai"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 3,
+              "method": "pw_fill",
+              "value": "Nefon Labs"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 4,
+              "method": "js_native_input",
+              "value": "2027-03-15"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 6,
+              "method": "pw_fill",
+              "value": "18"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 5,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 3.0875,
+            "added_labels": [
+              "div:Enterprise GPU ($799/mo)",
+              "div:Scale Pro ($149/mo)",
+              "div:Starter ($29/mo)"
+            ],
+            "removed_labels": [
+              "button:Create Workspace",
+              "input:I accept the Enterprise SLA & Data Processing Agreement"
+            ],
+            "value_changes": [
+              "input:Full Name=Linh Nguyen",
+              "input:Work Email=linh@nefon.ai",
+              "input:Organization=Nefon Labs",
+              "input:Launch Date (YYYY-MM-DD)=2027-03-15",
+              "input:Seat Count (5–50)=18"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Select Scale Pro option [8].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 8
+            }
+          ],
+          "llm": {
+            "llm_ms": 3118.9,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2295,
+            "cached_tokens": 1233,
+            "completion_tokens": 47,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 5.7,
+            "capture_ms": 20.9,
+            "act_ms": 451.7,
+            "settle_ms": 131.2,
+            "diff_ms": 39.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T02_multi_field_form/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 8,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.58125,
+            "added_labels": [
+              "button:Create Workspace",
+              "button:Scale Pro",
+              "input:I accept the Enterprise SLA & Data Processing Agreement"
+            ],
+            "removed_labels": [
+              "button:Select a tier...",
+              "div:Enterprise GPU ($799/mo)",
+              "div:Scale Pro ($149/mo)",
+              "div:Starter ($29/mo)"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Check SLA checkbox [7] and submit via [8].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 7
+            },
+            {
+              "type": "click",
+              "id": 8
+            }
+          ],
+          "llm": {
+            "llm_ms": 3758.8,
+            "vision_ms_hdr": 447.2,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2218,
+            "cached_tokens": 1233,
+            "completion_tokens": 64,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.7,
+            "capture_ms": 22.3,
+            "act_ms": 31.7,
+            "settle_ms": 131.3,
+            "diff_ms": 39.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T02_multi_field_form/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 7,
+              "method": "pw_locator",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 8,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.025,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "input:I accept the Enterprise SLA & Data Processing Agreement=True"
+            ],
+            "new_alerts": [
+              "Workspace Created: Nefon Labs on Scale Pro (18 seats)"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Success toast confirms workspace created.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3226.8,
+            "vision_ms_hdr": 0.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2276,
+            "cached_tokens": 1233,
+            "completion_tokens": 47,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.3,
+            "capture_ms": 22.4,
+            "act_ms": 108.2,
+            "settle_ms": 144.8,
+            "diff_ms": 43.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T02_multi_field_form/step_04.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Workspace Created: Nefon Labs on Scale Pro (18 seats))",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T02_multi_field_form",
+      "passed": true,
+      "grade_detail": "state={'name': 'Linh Nguyen', 'email': 'linh@nefon.ai', 'org': 'Nefon Labs', 'date': '2027-03-15', 'plan': 'Scale Pro', 'seats': 18, 'tos': True}"
+    },
+    {
+      "goal": "Inside the Shadow DOM checkout box, increase Quantity to 3, enter promo code 'NEFON25' and click Apply Coupon, verify the total drops to $95, and click Complete Shadow Order.",
+      "url": "http://127.0.0.1:46831/t03",
+      "status": "done",
+      "final_answer": "Order Confirmed! Qty=3, Total=$95",
+      "steps": 3,
+      "total_wall_s": 10.59,
+      "s1_calls": 3,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Click +1 twice, fill promo code, click Apply Coupon.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 2
+            },
+            {
+              "type": "click",
+              "id": 2
+            },
+            {
+              "type": "fill",
+              "id": 3,
+              "text": "NEFON25"
+            },
+            {
+              "type": "click",
+              "id": 4
+            }
+          ],
+          "llm": {
+            "llm_ms": 3467.0,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2059,
+            "cached_tokens": 1233,
+            "completion_tokens": 98,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.5,
+            "capture_ms": 27.8,
+            "act_ms": 93.6,
+            "settle_ms": 175.1,
+            "diff_ms": 38.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T03_shadow_dom_checkout/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "mouse_xy",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "mouse_xy",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 3,
+              "method": "js_fill",
+              "value": "NEFON25"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 4,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.575,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Enter promo code=NEFON25"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Quantity 3 and $95 already verified; click Complete Shadow Order.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 5
+            }
+          ],
+          "llm": {
+            "llm_ms": 2947.4,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2139,
+            "cached_tokens": 1233,
+            "completion_tokens": 44,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.1,
+            "capture_ms": 21.4,
+            "act_ms": 189.3,
+            "settle_ms": 131.3,
+            "diff_ms": 35.7
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T03_shadow_dom_checkout/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 5,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 1.3187499999999999,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [
+              "Order Confirmed! Qty=3, Total=$95"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Order Confirmed! Qty=3, Total=$95 verified.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 2994.3,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2211,
+            "cached_tokens": 1233,
+            "completion_tokens": 52,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.4,
+            "capture_ms": 22.1,
+            "act_ms": 3.0,
+            "settle_ms": 131.4,
+            "diff_ms": 40.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T03_shadow_dom_checkout/step_03.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Order Confirmed! Qty=3, Total=$95)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T03_shadow_dom_checkout",
+      "passed": true,
+      "grade_detail": "state={'qty': 3, 'discount': 25, 'total': 95, 'coupon': 'NEFON25'}"
+    },
+    {
+      "goal": "Inside the embedded billing iframe, enter Approver Initials='CT', Approval Memo='Approved for Q4', and click Approve Invoice #INV-9942.",
+      "url": "http://127.0.0.1:46831/t04",
+      "status": "done",
+      "final_answer": "Invoice #INV-9942 approved successfully (Approver Initials: CT, Memo: Approved for Q4).",
+      "steps": 2,
+      "total_wall_s": 7.54,
+      "s1_calls": 2,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Fill both fields and click Approve in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "CT"
+            },
+            {
+              "type": "fill",
+              "id": 2,
+              "text": "Approved for Q4"
+            },
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 3039.8,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1908,
+            "cached_tokens": 1233,
+            "completion_tokens": 71,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 12.9,
+            "capture_ms": 28.6,
+            "act_ms": 89.8,
+            "settle_ms": 175.3,
+            "diff_ms": 36.8
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T04_nested_iframe_portal/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "js_fill",
+              "value": "CT"
+            },
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 2,
+              "method": "js_fill",
+              "value": "Approved for Q4"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.7000000000000001,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Approver Initials=CT",
+              "input:Approval Memo=Approved for Q4"
+            ],
+            "new_alerts": [
+              "Invoice INV-9942 Approved by CT"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Confirmation banner shows INV-9942 approved by CT.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3566.5,
+            "vision_ms_hdr": 361.9,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2044,
+            "cached_tokens": 1233,
+            "completion_tokens": 63,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.1,
+            "capture_ms": 22.7,
+            "act_ms": 128.0,
+            "settle_ms": 131.3,
+            "diff_ms": 39.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T04_nested_iframe_portal/step_02.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Invoice INV-9942 Approved by CT)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T04_nested_iframe_portal",
+      "passed": true,
+      "grade_detail": "state={'invoice': 'INV-9942', 'approver': 'CT', 'memo': 'Approved for Q4'}"
+    },
+    {
+      "goal": "Find the item 'NVMe Gen4 Vault Pro 8TB' (Storage category, $289, rating 4.9) using category filter/sorting or scrolling, and click Add to Cart for that exact item.",
+      "url": "http://127.0.0.1:46831/t05",
+      "status": "done",
+      "final_answer": "Successfully added 'NVMe Gen4 Vault Pro 8TB' (Storage, $289, Rating 4.9/5) to the cart.",
+      "steps": 3,
+      "total_wall_s": 12.55,
+      "s1_calls": 3,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Filter Category=Storage and Sort By Rating: High to Low in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "select",
+              "id": 1,
+              "value": "Storage"
+            },
+            {
+              "type": "select",
+              "id": 2,
+              "value": "Rating: High to Low"
+            }
+          ],
+          "llm": {
+            "llm_ms": 3814.4,
+            "vision_ms_hdr": 0.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2529,
+            "cached_tokens": 1233,
+            "completion_tokens": 82,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 15.7,
+            "capture_ms": 26.4,
+            "act_ms": 85.7,
+            "settle_ms": 177.9,
+            "diff_ms": 32.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T05_scroll_and_filter/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "select",
+              "id": 1,
+              "method": "js_select",
+              "selected": "Storage"
+            },
+            {
+              "ok": true,
+              "action": "select",
+              "id": 2,
+              "method": "js_select",
+              "selected": "Rating: High to Low"
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 1.75625,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "select:Category=Storage",
+              "select:Sort By=Rating: High to Low"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Exact item is first card; click [3] Add to Cart.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 3421.2,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2547,
+            "cached_tokens": 1233,
+            "completion_tokens": 53,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 5.7,
+            "capture_ms": 19.4,
+            "act_ms": 65.7,
+            "settle_ms": 131.2,
+            "diff_ms": 26.7
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T05_scroll_and_filter/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.9249999999999999,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Confirmed 'Added: NVMe Gen4 Vault Pro 8TB ($289)' in DOM.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 4216.2,
+            "vision_ms_hdr": 366.0,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2566,
+            "cached_tokens": 1233,
+            "completion_tokens": 79,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 5.8,
+            "capture_ms": 19.1,
+            "act_ms": 48.9,
+            "settle_ms": 142.3,
+            "diff_ms": 27.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T05_scroll_and_filter/step_03.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_cart_banner",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T05_scroll_and_filter",
+      "passed": true,
+      "grade_detail": "state={'id': 31, 'cat': 'Storage', 'name': 'NVMe Gen4 Vault Pro 8TB', 'price': 289, 'rating': 4.9}"
+    },
+    {
+      "goal": "Inspect ALL 3 pages of the GPU Cluster Inventory table. Find EVERY node where Status is ONLINE, VRAM >= 96 GB, and Cost <= $2.00/hr. Return all matching node names and their exact total hourly cost (sum to 2 decimal places).",
+      "url": "http://127.0.0.1:46831/t06",
+      "status": "done",
+      "final_answer": "Matching nodes (ONLINE, VRAM >= 96 GB, Cost <= $2.00/hr): gpu-east-01 ($1.85), gpu-ap-04 ($1.95), gpu-eu-06 ($1.70), gpu-ap-11 ($1.60), gpu-eu-14 ($1.99). Exact total hourly cost: $9.09/hr.",
+      "steps": 3,
+      "total_wall_s": 20.19,
+      "s1_calls": 3,
+      "s2_calls": 0,
+      "validator_calls": 1,
+      "memory": [
+        "Page 1 matches: gpu-east-01 ($1.85), gpu-ap-04 ($1.95).",
+        "Page 2 match: gpu-eu-06 ($1.70).",
+        "Page 3 matches: gpu-ap-11 ($1.60), gpu-eu-14 ($1.99). Grand total = 1.85+1.95+1.70+1.60+1.99 = $9.09."
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Page 1 matches: gpu-east-01 ($1.85) and gpu-ap-04 ($1.95). Click Next Page.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 2
+            }
+          ],
+          "llm": {
+            "llm_ms": 3380.0,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1939,
+            "cached_tokens": 1233,
+            "completion_tokens": 85,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.2,
+            "capture_ms": 28.0,
+            "act_ms": 84.6,
+            "settle_ms": 174.5,
+            "diff_ms": 32.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T06_paginated_table_extract/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.04375,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Page 2 match: gpu-eu-06 ($1.70). Click Next Page.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 2
+            }
+          ],
+          "llm": {
+            "llm_ms": 3061.3,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2013,
+            "cached_tokens": 1233,
+            "completion_tokens": 76,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 2.7,
+            "capture_ms": 17.3,
+            "act_ms": 40.7,
+            "settle_ms": 131.1,
+            "diff_ms": 24.6
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T06_paginated_table_extract/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.4875,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Page 3 matches: gpu-ap-11 ($1.60) and gpu-eu-14 ($1.99). Total = $9.09.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 5096.6,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2059,
+            "cached_tokens": 1233,
+            "completion_tokens": 200,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.1,
+            "capture_ms": 18.6,
+            "act_ms": 25.0,
+            "settle_ms": 131.0,
+            "diff_ms": 25.6
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T06_paginated_table_extract/step_03.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "Page 3 live DOM confirms exactly gpu-ap-11 ($1.60) and gpu-eu-14 ($1.99) match all filters (gpu-west-12 exceeds $2.00, gpu-east-13 has 48 GB VRAM, gpu-ap-15 is OFFLINE). Combined with memory-verified Pages 1-2 matches, the sum 1.85+1.95+1.70+1.60+1.99 = $9.09/hr is exact.",
+            "meta": {
+              "llm_ms": 7635.1,
+              "vision_ms_hdr": 0.4,
+              "vision_tokens_hdr": 377,
+              "prompt_tokens": 1281,
+              "cached_tokens": 309,
+              "completion_tokens": 321,
+              "reasoning_chars": 239,
+              "model": "deepseek-v4.1-flash"
+            }
+          }
+        }
+      ],
+      "error": null,
+      "id": "T06_paginated_table_extract",
+      "passed": true,
+      "grade_detail": "missing=[] has_sum_9.09=True ans=Matching nodes (ONLINE, VRAM >= 96 GB, Cost <= $2.00/hr): gpu-east-01 ($1.85), gpu-ap-04 ($1.95), gpu-eu-06 ($1.70), gpu-ap-11 ($1.60), gpu-eu-14 ($1.99). Exact total hourly cost: "
+    },
+    {
+      "goal": "Hover over 'System Menu' to open the dropdown, click 'Fan Curve Settings', set Target Fan Duty slider to exactly 75%, and click Save Fan Policy.",
+      "url": "http://127.0.0.1:46831/t07",
+      "status": "done",
+      "final_answer": "Target Fan Duty set to 75% and Fan Policy saved (toast: 'Saved Fan Duty: 75%').",
+      "steps": 4,
+      "total_wall_s": 12.36,
+      "s1_calls": 4,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Hover System Menu to reveal dropdown.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "hover",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 2292.9,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1799,
+            "cached_tokens": 1233,
+            "completion_tokens": 46,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 12.2,
+            "capture_ms": 22.0,
+            "act_ms": 72.8,
+            "settle_ms": 188.3,
+            "diff_ms": 27.9
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T07_hover_menu_slider/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "hover",
+              "id": 1,
+              "method": "mouse_move+js_hover",
+              "js_ok": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 1.90625,
+            "added_labels": [
+              "div:About Firmware",
+              "div:Fan Curve Settings"
+            ],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Click Fan Curve Settings to open the slider panel.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 2678.6,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1894,
+            "cached_tokens": 1233,
+            "completion_tokens": 40,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.3,
+            "capture_ms": 22.1,
+            "act_ms": 10.2,
+            "settle_ms": 131.0,
+            "diff_ms": 38.9
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T07_hover_menu_slider/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 3.75,
+            "added_labels": [
+              "button:Save Fan Policy",
+              "input:Target Fan Duty (%): 30%"
+            ],
+            "removed_labels": [
+              "div:About Firmware",
+              "div:Fan Curve Settings"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Set slider to 75 and click Save Fan Policy in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 2,
+              "text": "75"
+            },
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 2818.5,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1942,
+            "cached_tokens": 1233,
+            "completion_tokens": 57,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.7,
+            "capture_ms": 21.4,
+            "act_ms": 46.4,
+            "settle_ms": 131.1,
+            "diff_ms": 34.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T07_hover_menu_slider/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 2,
+              "method": "js_native_input",
+              "value": "75"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.58125,
+            "added_labels": [
+              "input:Target Fan Duty (%): 75%"
+            ],
+            "removed_labels": [
+              "input:Target Fan Duty (%): 30%"
+            ],
+            "value_changes": [],
+            "new_alerts": [
+              "Saved Fan Duty: 75%"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Slider at 75% and toast confirms 'Saved Fan Duty: 75%'.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3239.4,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2013,
+            "cached_tokens": 1233,
+            "completion_tokens": 69,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.6,
+            "capture_ms": 21.1,
+            "act_ms": 84.6,
+            "settle_ms": 144.2,
+            "diff_ms": 26.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T07_hover_menu_slider/step_04.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Saved Fan Duty: 75%)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T07_hover_menu_slider",
+      "passed": true,
+      "grade_detail": "state={'duty': 75}"
+    },
+    {
+      "goal": "Click the green visual 'CALIBRATE' button rendered inside the HTML5 canvas (use click_xy with the pink coordinate grid), then read and report the revealed CALIBRATION_TOKEN and CORE_TEMP from the updated canvas.",
+      "url": "http://127.0.0.1:46831/t08",
+      "status": "done",
+      "final_answer": "CALIBRATION_TOKEN: CAL-8472-XR | CORE_TEMP: 63.5 C",
+      "steps": 2,
+      "total_wall_s": 18.2,
+      "s1_calls": 0,
+      "s2_calls": 2,
+      "validator_calls": 1,
+      "memory": [
+        "CALIBRATION_TOKEN=CAL-8472-XR; CORE_TEMP=63.5 C"
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S2(canvas_visual_grounding)",
+          "thought": "Click green CALIBRATE canvas button [3].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 7193.7,
+            "vision_ms_hdr": 503.7,
+            "vision_tokens_hdr": 1139,
+            "prompt_tokens": 2793,
+            "cached_tokens": 0,
+            "completion_tokens": 54,
+            "reasoning_chars": 42,
+            "model": "deepseek-v4.1-flash"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 21.8,
+            "capture_ms": 34.1,
+            "act_ms": 147.3,
+            "settle_ms": 170.5,
+            "diff_ms": 31.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T08_canvas_visual_grounding/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.79375,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S2(canvas_visual_grounding)",
+          "thought": "Canvas updated; report exact token and temp.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 5352.0,
+            "vision_ms_hdr": 456.8,
+            "vision_tokens_hdr": 1139,
+            "prompt_tokens": 2851,
+            "cached_tokens": 1258,
+            "completion_tokens": 124,
+            "reasoning_chars": 136,
+            "model": "deepseek-v4.1-flash"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 14.8,
+            "capture_ms": 24.9,
+            "act_ms": 3.7,
+            "settle_ms": 131.1,
+            "diff_ms": 24.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T08_canvas_visual_grounding/step_02.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "Live canvas text confirms CALIBRATION_TOKEN: CAL-8472-XR and CORE_TEMP: 63.5 C, matching the proposed final answer exactly.",
+            "meta": {
+              "llm_ms": 4765.3,
+              "vision_ms_hdr": 1.2,
+              "vision_tokens_hdr": 1139,
+              "prompt_tokens": 1908,
+              "cached_tokens": 309,
+              "completion_tokens": 107,
+              "reasoning_chars": 102,
+              "model": "deepseek-v4.1-flash"
+            }
+          }
+        }
+      ],
+      "error": null,
+      "id": "T08_canvas_visual_grounding",
+      "passed": true,
+      "grade_detail": "state={'clicked': 'CALIBRATE', 'calibrated': True, 'token': 'CAL-8472-XR'} ans=CALIBRATION_TOKEN: CAL-8472-XR | CORE_TEMP: 63.5 C"
+    },
+    {
+      "goal": "Complete the 3-step Deployment Wizard for Target Cluster 'Production-TP4', satisfy all required security guardrails on Step 2, and click Confirm & Launch Production on Step 3.",
+      "url": "http://127.0.0.1:46831/t09",
+      "status": "done",
+      "final_answer": "Deployment Live: production (2FA + Audit Active)",
+      "steps": 4,
+      "total_wall_s": 12.8,
+      "s1_calls": 4,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [
+        "Deployment Live: production (2FA + Audit Active)"
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Select Production-TP4 and continue to Step 2.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "select",
+              "id": 1,
+              "value": "Production-TP4"
+            },
+            {
+              "type": "click",
+              "id": 2
+            }
+          ],
+          "llm": {
+            "llm_ms": 2792.7,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1831,
+            "cached_tokens": 1233,
+            "completion_tokens": 58,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 12.4,
+            "capture_ms": 20.5,
+            "act_ms": 70.2,
+            "settle_ms": 175.6,
+            "diff_ms": 27.5
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T09_spa_wizard_recovery/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "select",
+              "id": 1,
+              "method": "js_select",
+              "selected": "Production-TP4"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 4.6,
+            "added_labels": [
+              "button:Proceed to Launch",
+              "button:Quick Deploy (Disabled)",
+              "input:Enable Immutable Audit Log",
+              "input:Enable Two-Factor Guard (Required for Production)"
+            ],
+            "removed_labels": [
+              "button:Continue to Security",
+              "select:Target Cluster"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Check both required guardrails, then proceed to Step 3.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            },
+            {
+              "type": "click",
+              "id": 2
+            },
+            {
+              "type": "click",
+              "id": 4
+            }
+          ],
+          "llm": {
+            "llm_ms": 3060.9,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1983,
+            "cached_tokens": 1233,
+            "completion_tokens": 59,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.6,
+            "capture_ms": 24.5,
+            "act_ms": 113.1,
+            "settle_ms": 131.0,
+            "diff_ms": 34.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T09_spa_wizard_recovery/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 4,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 3.85,
+            "added_labels": [
+              "button:Confirm & Launch Production"
+            ],
+            "removed_labels": [
+              "button:Proceed to Launch",
+              "button:Quick Deploy (Disabled)",
+              "input:Enable Immutable Audit Log",
+              "input:Enable Two-Factor Guard (Required for Production)"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Click Confirm & Launch Production to finalize deployment.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 2646.3,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1920,
+            "cached_tokens": 1233,
+            "completion_tokens": 40,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.0,
+            "capture_ms": 20.9,
+            "act_ms": 192.5,
+            "settle_ms": 131.1,
+            "diff_ms": 22.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T09_spa_wizard_recovery/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 1.34375,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [
+              "Deployment Live: production (2FA + Audit Active)"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Deployment confirmed live with 2FA + Audit Active.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 2813.9,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1959,
+            "cached_tokens": 1233,
+            "completion_tokens": 62,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 2.8,
+            "capture_ms": 24.9,
+            "act_ms": 25.8,
+            "settle_ms": 144.3,
+            "diff_ms": 22.9
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T09_spa_wizard_recovery/step_04.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Deployment Live: production (2FA + Audit Active))",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T09_spa_wizard_recovery",
+      "passed": true,
+      "grade_detail": "state={'env': 'production', 'tfa': True, 'audit': True, 'launched': True}"
+    },
+    {
+      "goal": "Click 'Open OTP Vault (New Tab)' to retrieve today's verification code, switch back to Tab 0, enter the verification code, click Verify Code, and then click Download Audit CSV.",
+      "url": "http://127.0.0.1:46831/t10",
+      "status": "done",
+      "final_answer": "Verified code SKY-7391-0K and downloaded skydive_audit.csv (70B).",
+      "steps": 5,
+      "total_wall_s": 16.17,
+      "s1_calls": 5,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [
+        "OTP: SKY-7391-OK"
+      ],
+      "downloads": [
+        {
+          "filename": "skydive_audit.csv",
+          "path": "/tmp/skydive_round3_shots/T10_multitab_download/skydive_audit.csv",
+          "bytes": 70
+        },
+        {
+          "filename": "skydive_audit.csv",
+          "path": "/tmp/skydive_round3_shots/T10_multitab_download/skydive_audit.csv",
+          "bytes": 70
+        }
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Open OTP Vault in new tab.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 2447.3,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1895,
+            "cached_tokens": 1233,
+            "completion_tokens": 39,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.0,
+            "capture_ms": 32.0,
+            "act_ms": 91.5,
+            "settle_ms": 195.7,
+            "diff_ms": 36.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T10_multitab_download/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 7.175,
+            "added_labels": [],
+            "removed_labels": [
+              "a:Open OTP Vault (New Tab) ↗",
+              "button:Verify Code",
+              "input:Verification Code"
+            ],
+            "value_changes": [],
+            "new_alerts": [
+              "Today's Verification Code: SKY-7391-OK"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Save OTP SKY-7391-OK and switch to Tab 0.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "switch_tab",
+              "tab_index": 0
+            }
+          ],
+          "llm": {
+            "llm_ms": 2960.4,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2010,
+            "cached_tokens": 1233,
+            "completion_tokens": 60,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 5.5,
+            "capture_ms": 22.1,
+            "act_ms": 59.3,
+            "settle_ms": 132.1,
+            "diff_ms": 29.8
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T10_multitab_download/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "switch_tab",
+              "active_tab": 0,
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 7.175,
+            "added_labels": [
+              "a:Open OTP Vault (New Tab) ↗",
+              "button:Verify Code",
+              "input:Verification Code"
+            ],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Fill OTP SKY-7391-OK and click Verify Code.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 2,
+              "text": "SKY-7391-OK"
+            },
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 3136.1,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2106,
+            "cached_tokens": 1233,
+            "completion_tokens": 78,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.8,
+            "capture_ms": 24.8,
+            "act_ms": 2.0,
+            "settle_ms": 131.1,
+            "diff_ms": 28.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T10_multitab_download/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 2,
+              "method": "pw_fill",
+              "value": "SKY-7391-OK"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.5187500000000003,
+            "added_labels": [
+              "a:Download Audit CSV"
+            ],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Verification Code=SKY-7391-OK"
+            ],
+            "new_alerts": [
+              "Verified! Audit CSV download unlocked."
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Click Download Audit CSV to finish.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 4
+            }
+          ],
+          "llm": {
+            "llm_ms": 2884.4,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2197,
+            "cached_tokens": 1233,
+            "completion_tokens": 46,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.4,
+            "capture_ms": 25.2,
+            "act_ms": 116.9,
+            "settle_ms": 131.4,
+            "diff_ms": 34.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T10_multitab_download/step_04.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 4,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.40625,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [
+              "skydive_audit.csv (70B)",
+              "skydive_audit.csv (70B)"
+            ],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 5,
+          "brain": "S1(fast)",
+          "thought": "Audit CSV downloaded successfully.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3130.1,
+            "vision_ms_hdr": 0.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2234,
+            "cached_tokens": 1233,
+            "completion_tokens": 55,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 5.6,
+            "capture_ms": 22.0,
+            "act_ms": 40.5,
+            "settle_ms": 131.7,
+            "diff_ms": 30.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T10_multitab_download/step_05.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_download(skydive_audit.csv)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T10_multitab_download",
+      "passed": true,
+      "grade_detail": "state={'verified': True, 'code': 'SKY-7391-OK', 'downloaded': True} downloads=[{'filename': 'skydive_audit.csv', 'path': '/tmp/skydive_round3_shots/T10_multitab_download/skydive_audit.csv', 'bytes': 70}, {'filename': 'skydive_audit.csv', 'path': '/tmp/skydive_round3_shots/T10_multitab_download/skydive_audit.csv', 'bytes': 70}]"
+    },
+    {
+      "goal": "From the Wikipedia article on Linux, find and report (1) the original creator's full name and (2) the year Linux was first released (1991).",
+      "url": "https://en.wikipedia.org/wiki/Linux",
+      "status": "done",
+      "final_answer": "1) Original creator: Linus Torvalds. 2) First released: 1991.",
+      "steps": 1,
+      "total_wall_s": 12.29,
+      "s1_calls": 1,
+      "s2_calls": 0,
+      "validator_calls": 1,
+      "memory": [
+        "Creator: Linus Torvalds; First released: 1991."
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Creator Linus Torvalds and 1991 are already visible in the page text.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 5530.6,
+            "vision_ms_hdr": 370.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3321,
+            "cached_tokens": 1233,
+            "completion_tokens": 80,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 181.7,
+            "capture_ms": 30.8,
+            "act_ms": 755.6,
+            "settle_ms": 375.8,
+            "diff_ms": 51.6
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T11_live_wikipedia/step_01.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "Live Wikipedia page confirms Developer: Linus Torvalds (BDFL) and the requested release year 1991 matches the goal.",
+            "meta": {
+              "llm_ms": 5296.2,
+              "vision_ms_hdr": 0.6,
+              "vision_tokens_hdr": 377,
+              "prompt_tokens": 2435,
+              "cached_tokens": 309,
+              "completion_tokens": 98,
+              "reasoning_chars": 116,
+              "model": "deepseek-v4.1-flash"
+            }
+          }
+        }
+      ],
+      "error": null,
+      "id": "T11_live_wikipedia",
+      "passed": true,
+      "grade_detail": "ans=1) Original creator: Linus Torvalds. 2) First released: 1991."
+    },
+    {
+      "goal": "On the catonooka/nefon GitHub repository page (or its tags/releases link), find the latest version tag (e.g., v0.7.x) and summarize in one sentence what nefon is.",
+      "url": "https://github.com/catonooka/nefon",
+      "status": "done",
+      "final_answer": "Latest version tag is v0.7.24; nefon is a standalone C++20/CUDA EXL3 4bpw inference engine for Qwen4-35B-A3B on a single 24 GB GPU (RTX 3090/4090/5090) with PHOTON 8x prefill, DFly2 speculative decoding, and native OpenAI/Anthropic APIs.",
+      "steps": 1,
+      "total_wall_s": 15.15,
+      "s1_calls": 1,
+      "s2_calls": 0,
+      "validator_calls": 1,
+      "memory": [
+        "Latest tag: v0.7.24 (chore(release) commit). nefon = standalone C++20/CUDA EXL3 4bpw inference engine for Qwen4-35B-A3B on a single 24 GB GPU."
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Latest commit already shows v0.7.24; done.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 6502.7,
+            "vision_ms_hdr": 377.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3820,
+            "cached_tokens": 1233,
+            "completion_tokens": 179,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 99.0,
+            "capture_ms": 34.0,
+            "act_ms": 1361.2,
+            "settle_ms": 656.8,
+            "diff_ms": 50.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T12_live_github_nefon/step_01.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "Live GitHub page confirms latest commit 'chore(release): bump version to v0.7.24' and exact repo description matching the one-sentence summary.",
+            "meta": {
+              "llm_ms": 6296.7,
+              "vision_ms_hdr": 0.7,
+              "vision_tokens_hdr": 377,
+              "prompt_tokens": 3038,
+              "cached_tokens": 309,
+              "completion_tokens": 176,
+              "reasoning_chars": 176,
+              "model": "deepseek-v4.1-flash"
+            }
+          }
+        }
+      ],
+      "error": null,
+      "id": "T12_live_github_nefon",
+      "passed": true,
+      "grade_detail": "ans=Latest version tag is v0.7.24; nefon is a standalone C++20/CUDA EXL3 4bpw inference engine for Qwen4-35B-A3B on a single 24 GB GPU (RTX 3090/4090/5090) with PHOTON 8x prefill, DFly2 speculative decodi"
+    },
+    {
+      "goal": "Search for 'Kyoto' in Target Data Center, wait for the async dropdown and click 'Kyoto Data Center (JP-KIX-02)', select the 'Active-Active HA' radio button, and click Provision Failover.",
+      "url": "http://127.0.0.1:46831/t13",
+      "status": "done",
+      "final_answer": "Provisioned Kyoto Data Center (JP-KIX-02) with Active-Active HA.",
+      "steps": 3,
+      "total_wall_s": 12.86,
+      "s1_calls": 3,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Type 'Kyoto' into Target Data Center input and wait for async suggestions.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "Kyoto"
+            },
+            {
+              "type": "wait",
+              "ms": 800
+            }
+          ],
+          "llm": {
+            "llm_ms": 3591.5,
+            "vision_ms_hdr": 501.8,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1946,
+            "cached_tokens": 1233,
+            "completion_tokens": 60,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.2,
+            "capture_ms": 30.8,
+            "act_ms": 91.4,
+            "settle_ms": 175.5,
+            "diff_ms": 35.6
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T13_async_autocomplete_radio/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "pw_fill",
+              "value": "Kyoto"
+            },
+            {
+              "ok": true,
+              "action": "wait",
+              "ms": 800
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.33125,
+            "added_labels": [
+              "div:Kyoto Data Center (JP-KIX-02)"
+            ],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Target Data Center=Kyoto"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Click Kyoto option, select Active-Active HA, then Provision Failover.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 2
+            },
+            {
+              "type": "click",
+              "id": 5
+            },
+            {
+              "type": "click",
+              "id": 6
+            }
+          ],
+          "llm": {
+            "llm_ms": 3544.6,
+            "vision_ms_hdr": 449.9,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2069,
+            "cached_tokens": 1233,
+            "completion_tokens": 61,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.6,
+            "capture_ms": 23.6,
+            "act_ms": 910.9,
+            "settle_ms": 132.8,
+            "diff_ms": 36.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T13_async_autocomplete_radio/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 5,
+              "method": "pw_locator",
+              "navigated": false
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 6,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 2.9749999999999996,
+            "added_labels": [],
+            "removed_labels": [
+              "div:Kyoto Data Center (JP-KIX-02)"
+            ],
+            "value_changes": [
+              "input:Target Data Center=Kyoto Data Center (JP-KIX-02)",
+              "input:Cold Standby=False",
+              "input:Active-Active HA=True"
+            ],
+            "new_alerts": [
+              "Confirmed: Provisioned JP-KIX-02 (active-active)"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Verified JP-KIX-02 active-active confirmation toast.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3611.2,
+            "vision_ms_hdr": 358.8,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2175,
+            "cached_tokens": 1233,
+            "completion_tokens": 51,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 4.0,
+            "capture_ms": 24.4,
+            "act_ms": 190.0,
+            "settle_ms": 144.5,
+            "diff_ms": 40.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T13_async_autocomplete_radio/step_03.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Confirmed: Provisioned JP-KIX-02 (active-active))",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T13_async_autocomplete_radio",
+      "passed": true,
+      "grade_detail": "state={'region': 'JP-KIX-02', 'mode': 'active-active'}"
+    },
+    {
+      "goal": "Revoke ONLY the 'legacy-staging-key' API key (do NOT revoke prod or ci keys). In the confirmation modal, type 'REVOKE' and click Confirm Revoke.",
+      "url": "http://127.0.0.1:46831/t14",
+      "status": "done",
+      "final_answer": "Revoked only 'legacy-staging-key' (confirmed by toast); 'prod-inference-key' and 'ci-benchmark-key' remain untouched.",
+      "steps": 3,
+      "total_wall_s": 11.45,
+      "s1_calls": 3,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [
+        "Revoked legacy-staging-key only; prod-inference-key and ci-benchmark-key remain active."
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Click Revoke on legacy-staging-key row [2].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 2
+            }
+          ],
+          "llm": {
+            "llm_ms": 2916.3,
+            "vision_ms_hdr": 368.7,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 1949,
+            "cached_tokens": 1233,
+            "completion_tokens": 42,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 13.1,
+            "capture_ms": 26.0,
+            "act_ms": 76.5,
+            "settle_ms": 175.1,
+            "diff_ms": 26.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T14_destructive_confirm_modal/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 99.625,
+            "added_labels": [
+              "button:Cancel",
+              "button:Confirm Revoke",
+              "input:Confirmation Word"
+            ],
+            "removed_labels": [
+              "button:Revoke"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Fill REVOKE and click Confirm Revoke in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "REVOKE"
+            },
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 3426.4,
+            "vision_ms_hdr": 505.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2045,
+            "cached_tokens": 1233,
+            "completion_tokens": 60,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.8,
+            "capture_ms": 25.1,
+            "act_ms": 56.5,
+            "settle_ms": 131.1,
+            "diff_ms": 33.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T14_destructive_confirm_modal/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "pw_fill",
+              "value": "REVOKE"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 99.625,
+            "added_labels": [
+              "button:Revoke"
+            ],
+            "removed_labels": [
+              "button:Cancel",
+              "button:Confirm Revoke",
+              "input:Confirmation Word"
+            ],
+            "value_changes": [],
+            "new_alerts": [
+              "Confirmed: Key legacy-staging-key revoked successfully."
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "legacy-staging-key revoked; prod and ci keys intact.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 3963.6,
+            "vision_ms_hdr": 452.3,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2053,
+            "cached_tokens": 1233,
+            "completion_tokens": 92,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.4,
+            "capture_ms": 24.4,
+            "act_ms": 109.2,
+            "settle_ms": 144.2,
+            "diff_ms": 22.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T14_destructive_confirm_modal/step_03.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Confirmed: Key legacy-staging-key revoked successfully.)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T14_destructive_confirm_modal",
+      "passed": true,
+      "grade_detail": "state={'revoked': 'legacy-staging-key', 'remaining': ['prod-inference-key', 'ci-benchmark-key']}"
+    },
+    {
+      "goal": "Dismiss the Quarterly Billing Notice popup, then inside the 2-level nested Shadow DOM checkout apply promo code 'SKY20' (verify total drops to $144), and click Activate Subscription.",
+      "url": "http://127.0.0.1:46831/t15",
+      "status": "done",
+      "final_answer": "Dismissed the Quarterly Billing Notice, applied promo code SKY20 inside the nested Shadow DOM (total dropped from $180 to $144), and clicked Activate Subscription — confirmed: 'Subscription active at $144/mo'.",
+      "steps": 4,
+      "total_wall_s": 15.42,
+      "s1_calls": 4,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Dismiss the blocking billing notice first.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 1
+            }
+          ],
+          "llm": {
+            "llm_ms": 3202.0,
+            "vision_ms_hdr": 358.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2051,
+            "cached_tokens": 1233,
+            "completion_tokens": 47,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 12.3,
+            "capture_ms": 32.7,
+            "act_ms": 89.7,
+            "settle_ms": 178.8,
+            "diff_ms": 29.9
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T15_nested_shadow_promo/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 1,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 100.0,
+            "added_labels": [
+              "button:Activate Subscription",
+              "button:Apply Nested Code",
+              "input:Nested Promo Code"
+            ],
+            "removed_labels": [
+              "button:Acknowledge Notice"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Fill SKY20 and click Apply Nested Code in one batch.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 1,
+              "text": "SKY20"
+            },
+            {
+              "type": "click",
+              "id": 2
+            }
+          ],
+          "llm": {
+            "llm_ms": 3439.3,
+            "vision_ms_hdr": 371.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2104,
+            "cached_tokens": 1233,
+            "completion_tokens": 59,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 2.9,
+            "capture_ms": 26.0,
+            "act_ms": 50.4,
+            "settle_ms": 131.2,
+            "diff_ms": 35.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T15_nested_shadow_promo/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 1,
+              "method": "js_fill",
+              "value": "SKY20"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 2,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.4,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [
+              "input:Nested Promo Code=SKY20"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Total already shows $144; click Activate Subscription [3].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 3
+            }
+          ],
+          "llm": {
+            "llm_ms": 3347.1,
+            "vision_ms_hdr": 507.2,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2132,
+            "cached_tokens": 1233,
+            "completion_tokens": 43,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.0,
+            "capture_ms": 25.5,
+            "act_ms": 66.0,
+            "settle_ms": 130.9,
+            "diff_ms": 33.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T15_nested_shadow_promo/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 3,
+              "method": "mouse_xy",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.56875,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [
+              "Confirmed: Subscription active at $144/mo"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Toast confirms $144/mo active; goal complete.",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 4113.5,
+            "vision_ms_hdr": 450.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2195,
+            "cached_tokens": 1233,
+            "completion_tokens": 85,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 3.4,
+            "capture_ms": 26.4,
+            "act_ms": 3.4,
+            "settle_ms": 131.1,
+            "diff_ms": 38.6
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T15_nested_shadow_promo/step_04.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "fast_verified_status(Confirmed: Subscription active at $144/mo)",
+            "fast": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T15_nested_shadow_promo",
+      "passed": true,
+      "grade_detail": "state={'code': 'SKY20', 'total': 144, 'activated': True}"
+    },
+    {
+      "goal": "Starting from the Python 3 documentation homepage, actually navigate to the `json` standard library module page (URL ending in `library/json.html`, via Library Reference or the Quick search box). Once on the `library/json.html` page, report the exact function names for deserializing a string vs a file-like object.",
+      "url": "https://docs.python.org/3/library/json.html#encoders-and-decoders",
+      "status": "max_steps",
+      "final_answer": "",
+      "steps": 14,
+      "total_wall_s": 70.4,
+      "s1_calls": 14,
+      "s2_calls": 0,
+      "validator_calls": 0,
+      "memory": [],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Use Quick search box for json module.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 6,
+              "text": "json"
+            },
+            {
+              "type": "click",
+              "id": 7
+            }
+          ],
+          "llm": {
+            "llm_ms": 4914.3,
+            "vision_ms_hdr": 362.3,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3258,
+            "cached_tokens": 1233,
+            "completion_tokens": 65,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 35.8,
+            "capture_ms": 27.9,
+            "act_ms": 322.3,
+            "settle_ms": 179.5,
+            "diff_ms": 38.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 6,
+              "method": "pw_fill",
+              "value": "json"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 7,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 28.781250000000004,
+            "added_labels": [
+              "a:Input and output",
+              "a:Search",
+              "a:What’s New in Python 2.6",
+              "a:What’s new in Python 3.14",
+              "a:json",
+              "a:json — JSON encoder and decoder",
+              "a:json.tool",
+              "input:Search",
+              "span:JSON",
+              "span:json"
+            ],
+            "removed_labels": [
+              "a:All versions",
+              "a:Audio/Visual Talks",
+              "a:Beginner's Guide",
+              "a:Book List",
+              "a:Built-ins reference",
+              "a:Deprecations",
+              "a:Download these documents",
+              "a:Extending and embedding",
+              "a:FAQs",
+              "a:Installing Python modules",
+              "a:Language reference",
+              "a:Library reference",
+              "a:PEP Index",
+              "a:Python 2.6 (EOL)",
+              "a:Python 2.7 (EOL)",
+              "a:Python 3.0 (EOL)",
+              "a:Python 3.1 (EOL)",
+              "a:Python 3.10 (EOL)",
+              "a:Python 3.11 (security-fixes)",
+              "a:Python 3.12 (security-fixes)",
+              "a:Python 3.13 (security-fixes)",
+              "a:Python 3.14 (stable)",
+              "a:Python 3.15 (stable)",
+              "a:Python 3.16 (in development)",
+              "a:Python 3.2 (EOL)",
+              "a:Python 3.3 (EOL)",
+              "a:Python 3.4 (EOL)",
+              "a:Python 3.5 (EOL)",
+              "a:Python 3.6 (EOL)",
+              "a:Python 3.7 (EOL)",
+              "a:Python 3.8 (EOL)",
+              "a:Python 3.9 (EOL)",
+              "a:Python Developer’s Guide",
+              "a:Python Enhancement Proposals",
+              "a:Python Packaging User Guide",
+              "a:Python developer's guide",
+              "a:Python setup and usage",
+              "a:Python's C API",
+              "a:Static Typing with Python",
+              "a:Topic guides",
+              "a:Tutorial",
+              "a:What's new in Python 3.15?",
+              "a:all \"What's new\" documents since Python 2.0",
+              "input:Quick search"
+            ],
+            "value_changes": [
+              "input:=search"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Click the exact `json — JSON encoder and decoder` result.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 15
+            }
+          ],
+          "llm": {
+            "llm_ms": 4297.9,
+            "vision_ms_hdr": 376.2,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2824,
+            "cached_tokens": 1233,
+            "completion_tokens": 52,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 16.1,
+            "capture_ms": 30.7,
+            "act_ms": 202.9,
+            "settle_ms": 1756.0,
+            "diff_ms": 42.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 15,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 39.2625,
+            "added_labels": [
+              "a:Basic Usage",
+              "a:Character Encodings",
+              "a:Command-line interface",
+              "a:Command-line options",
+              "a:ECMA-404",
+              "a:Encoders and Decoders",
+              "a:Exceptions",
+              "a:Implementation Limitations",
+              "a:Improve this page",
+              "a:Infinite and NaN Number Values",
+              "a:Internet Data Handling",
+              "a:JSON (JavaScript Object Notation)",
+              "a:JavaScript",
+              "a:Lib/json/__init__.py",
+              "a:RFC 4627",
+              "a:RFC 7159",
+              "a:Repeated Names Within an Object",
+              "a:Report a bug",
+              "a:Show source",
+              "a:Standard Compliance and Interoperability",
+              "a:Table of Contents",
+              "a:The Python standard library",
+              "a:Top-level Non-Object, Non-Array Values",
+              "a:[1]",
+              "a:email.iterators: Iterators",
+              "a:mailbox — Manipulate mailboxes in various formats",
+              "a:marshal",
+              "a:next",
+              "a:pickle",
+              "a:previous",
+              "input:Quick search",
+              "span:[",
+              "span:]",
+              "span:email.iterators",
+              "span:mailbox"
+            ],
+            "removed_labels": [
+              "a:Input and output",
+              "a:Search",
+              "a:What’s New in Python 2.6",
+              "a:What’s new in Python 3.14",
+              "a:json",
+              "a:json.tool",
+              "input:Search"
+            ],
+            "value_changes": [
+              "input:=Go"
+            ],
+            "new_alerts": [
+              "Warning Be cautious when parsing JSON data from untrusted sources. A malicious JSON string may cause the decoder to consume considerable CPU and memory resourc…"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Click Encoders and Decoders TOC link [23].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 23
+            }
+          ],
+          "llm": {
+            "llm_ms": 5207.1,
+            "vision_ms_hdr": 509.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3472,
+            "cached_tokens": 1233,
+            "completion_tokens": 42,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 44.5,
+            "capture_ms": 34.9,
+            "act_ms": 95.9,
+            "settle_ms": 249.5,
+            "diff_ms": 43.5
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 23,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 47.125,
+            "added_labels": [
+              "a:JSON-RPC",
+              "a:dict"
+            ],
+            "removed_labels": [
+              "a:3.15.3 documentation",
+              "a:ECMA-404",
+              "a:Internet Data Handling",
+              "a:JSON (JavaScript Object Notation)",
+              "a:JavaScript",
+              "a:Lib/json/__init__.py",
+              "a:Python",
+              "a:RFC 4627",
+              "a:RFC 7159",
+              "a:The Python standard library",
+              "a:[1]",
+              "a:index",
+              "a:marshal",
+              "a:modules",
+              "a:next",
+              "a:pickle",
+              "a:previous",
+              "input:",
+              "input:Quick search",
+              "select:Language",
+              "select:Python version",
+              "select:Theme Auto Light Dark",
+              "span:JSON",
+              "span:[",
+              "span:]"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll down to Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 700
+            }
+          ],
+          "llm": {
+            "llm_ms": 4567.0,
+            "vision_ms_hdr": 454.7,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2817,
+            "cached_tokens": 1233,
+            "completion_tokens": 60,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 28.7,
+            "capture_ms": 34.6,
+            "act_ms": 39.8,
+            "settle_ms": 131.3,
+            "diff_ms": 39.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_04.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 700
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.31875,
+            "added_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list",
+              "span:str"
+            ],
+            "removed_labels": [
+              "a:JSON-RPC"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 5,
+          "brain": "S1(fast)",
+          "thought": "Scroll down to read the Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "llm": {
+            "llm_ms": 4422.7,
+            "vision_ms_hdr": 362.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2881,
+            "cached_tokens": 1233,
+            "completion_tokens": 57,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 27.1,
+            "capture_ms": 37.0,
+            "act_ms": 10.0,
+            "settle_ms": 131.5,
+            "diff_ms": 44.1
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_05.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 29.675,
+            "added_labels": [
+              "span:JSON",
+              "span:int"
+            ],
+            "removed_labels": [
+              "a:decimal.Decimal",
+              "a:dict",
+              "a:float",
+              "a:list"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 6,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll up to Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "up",
+              "amount": 1200
+            }
+          ],
+          "llm": {
+            "llm_ms": 4670.8,
+            "vision_ms_hdr": 371.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2931,
+            "cached_tokens": 1233,
+            "completion_tokens": 62,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 29.6,
+            "capture_ms": 33.7,
+            "act_ms": 18.7,
+            "settle_ms": 131.5,
+            "diff_ms": 43.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_06.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "up",
+              "amount": 1200
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 27.80625,
+            "added_labels": [
+              "a:JSON-RPC",
+              "a:dict",
+              "a:list"
+            ],
+            "removed_labels": [
+              "a:JSONDecodeError",
+              "a:keyword-only",
+              "span:JSON",
+              "span:int",
+              "span:str"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 7,
+          "brain": "S1(fast)",
+          "thought": "Click Encoders and Decoders TOC link [6] to jump directly to the table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 6
+            }
+          ],
+          "llm": {
+            "llm_ms": 4756.4,
+            "vision_ms_hdr": 506.7,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2877,
+            "cached_tokens": 1233,
+            "completion_tokens": 58,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 34.0,
+            "capture_ms": 29.7,
+            "act_ms": 6.9,
+            "settle_ms": 131.5,
+            "diff_ms": 41.9
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_07.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 6,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 23.7,
+            "added_labels": [],
+            "removed_labels": [
+              "a:list"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 8,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll down to Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "llm": {
+            "llm_ms": 4634.7,
+            "vision_ms_hdr": 453.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2854,
+            "cached_tokens": 1233,
+            "completion_tokens": 61,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 28.6,
+            "capture_ms": 34.7,
+            "act_ms": 39.4,
+            "settle_ms": 131.3,
+            "diff_ms": 40.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_08.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.106249999999996,
+            "added_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list"
+            ],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 9,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; click Encoders and Decoders TOC link [8].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 8
+            }
+          ],
+          "llm": {
+            "llm_ms": 4588.7,
+            "vision_ms_hdr": 366.4,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2987,
+            "cached_tokens": 1233,
+            "completion_tokens": 48,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 28.4,
+            "capture_ms": 35.4,
+            "act_ms": 9.2,
+            "settle_ms": 131.5,
+            "diff_ms": 44.3
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_09.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 8,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.106249999999996,
+            "added_labels": [],
+            "removed_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 10,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll down to read Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "llm": {
+            "llm_ms": 4335.9,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2891,
+            "cached_tokens": 1233,
+            "completion_tokens": 62,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 28.6,
+            "capture_ms": 35.6,
+            "act_ms": 38.4,
+            "settle_ms": 131.3,
+            "diff_ms": 39.8
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_10.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.106249999999996,
+            "added_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list"
+            ],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 11,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll down to read Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "llm": {
+            "llm_ms": 4159.7,
+            "vision_ms_hdr": 0.7,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2945,
+            "cached_tokens": 1233,
+            "completion_tokens": 62,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 39.9,
+            "capture_ms": 39.5,
+            "act_ms": 7.7,
+            "settle_ms": 131.4,
+            "diff_ms": 44.2
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_11.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.55625,
+            "added_labels": [
+              "span:JSON",
+              "span:int",
+              "span:str"
+            ],
+            "removed_labels": [
+              "a:JSON-RPC",
+              "a:decimal.Decimal",
+              "a:dict",
+              "a:float",
+              "a:list"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 12,
+          "brain": "S1(fast)",
+          "thought": "Scroll up slightly to read Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "up",
+              "amount": 500
+            }
+          ],
+          "llm": {
+            "llm_ms": 4599.2,
+            "vision_ms_hdr": 369.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2960,
+            "cached_tokens": 1233,
+            "completion_tokens": 57,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 29.3,
+            "capture_ms": 34.7,
+            "act_ms": 16.3,
+            "settle_ms": 131.4,
+            "diff_ms": 43.0
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_12.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "up",
+              "amount": 500
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 32.95625,
+            "added_labels": [
+              "a:decimal.Decimal",
+              "a:dict",
+              "a:float",
+              "a:list"
+            ],
+            "removed_labels": [
+              "span:JSON",
+              "span:int"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 13,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; scroll up to Encoders and Decoders table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "up",
+              "amount": 700
+            }
+          ],
+          "llm": {
+            "llm_ms": 4735.3,
+            "vision_ms_hdr": 514.3,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2909,
+            "cached_tokens": 1233,
+            "completion_tokens": 61,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 29.6,
+            "capture_ms": 34.4,
+            "act_ms": 10.2,
+            "settle_ms": 131.6,
+            "diff_ms": 43.4
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_13.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "up",
+              "amount": 700
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.31875,
+            "added_labels": [
+              "a:JSON-RPC"
+            ],
+            "removed_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list",
+              "span:str"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 14,
+          "brain": "S1(fast)",
+          "thought": "Click Encoders and Decoders TOC link [6] to jump directly to the table.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 6
+            }
+          ],
+          "llm": {
+            "llm_ms": 4035.8,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2851,
+            "cached_tokens": 1233,
+            "completion_tokens": 58,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 26.9,
+            "capture_ms": 35.2,
+            "act_ms": 8.3,
+            "settle_ms": 131.6,
+            "diff_ms": 40.7
+          },
+          "screenshot": "/tmp/skydive_round3_shots/T16_live_python_docs_nav/step_14.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 6,
+              "method": "pw_locator",
+              "navigated": false
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 0.0,
+            "added_labels": [],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": true
+          }
+        }
+      ],
+      "error": null,
+      "id": "T16_live_python_docs_nav",
+      "passed": false,
+      "grade_detail": "url=https://docs.python.org/3/library/json.html#encoders-and-decoders ans="
+    }
+  ]
+}

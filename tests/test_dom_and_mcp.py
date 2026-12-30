@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Offline unit tests for nefon-skydive Web DOM engine, macOS Desktop Retina/AX/SafetyGate engine, and Unified MCP JSON-RPC."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from bench.adversarial_site import AdversarialServer, get_state, reset_state
+from nefon_skydive.agent_loop import normalize_base_url
+from nefon_skydive.browser_session import SkydiveBrowserSession
+from nefon_skydive.desktop_session import DesktopBackend, DesktopElement, SkydiveDesktopSession
+from nefon_skydive.mcp_server import SkydiveMcpServer
+
+
+class MockRetinaMacBackend(DesktopBackend):
+    """Deterministic 2x Retina macOS mock backend for CI & Linux verification."""
+
+    name = "macOS-mock"
+
+    def __init__(self, sparse: bool = False) -> None:
+        self.sparse = sparse
+        self.active_app = "Finder"
+        self.active_window = "Documents"
+        self.events: list[tuple[str, Any]] = []
+        self.screen_phase = 0
+        self.fail_ax_press = False
+
+    def check_permissions(self) -> dict[str, Any]:
+        return {
+            "platform": "macOS 15.3 (mock)",
+            "pyobjc_ready": True,
+            "accessibility": True,
+            "screen_recording": True,
+            "warnings": [],
+        }
+
+    def get_logical_screen_size(self) -> tuple[int, int]:
+        return (1512, 982)  # MacBook Pro 14" logical size
+
+    def capture_screen(self, app_name: str | None = None) -> tuple[Image.Image, tuple[int, int], float]:
+        # 2x Retina physical capture = 3024x1964
+        bg = (240, 242, 248) if self.screen_phase == 0 else (28, 34, 48)
+        img = Image.new("RGB", (3024, 1964), bg)
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([120, 120, 760, 260], fill=(40, 130, 240))
+        return img, (1512, 982), 2.0
+
+    def list_running_apps(self) -> list[dict[str, Any]]:
+        return [
+            {"name": self.active_app, "bundle_id": "com.apple.finder", "pid": 101, "active": True},
+            {"name": "Notes", "bundle_id": "com.apple.Notes", "pid": 202, "active": False},
+        ]
+
+    def get_active_context(self) -> tuple[str, str, str, int]:
+        return (self.active_app, "com.apple.finder", self.active_window, 101)
+
+    def collect_elements(
+        self,
+        logical_size: tuple[int, int],
+        target_app: str | None = None,
+        max_elements: int = 85,
+        timeout_s: float = 0.45,
+    ) -> tuple[list[DesktopElement], list[str]]:
+        if self.sparse:
+            return [], []
+        els = [
+            DesktopElement(
+                id=1, role="AXButton", label="New Folder", bbox=(80, 70, 120, 32), center=(140, 86),
+                actions=["AXPress"], app_name=self.active_app, window_title=self.active_window, ax_ref="ref-1",
+            ),
+            DesktopElement(
+                id=2, role="AXTextField", label="Search", bbox=(900, 70, 240, 30), center=(1020, 85),
+                actions=["AXConfirm"], app_name=self.active_app, window_title=self.active_window, ax_ref="ref-2",
+            ),
+            DesktopElement(
+                id=3, role="AXButton", label="Empty Trash", bbox=(1200, 70, 140, 32), center=(1270, 86),
+                actions=["AXPress"], app_name=self.active_app, window_title=self.active_window, ax_ref="ref-3",
+            ),
+            DesktopElement(
+                id=4, role="AXMenuButton", label="View Options", bbox=(300, 70, 110, 32), center=(355, 86),
+                actions=["AXPress"], app_name=self.active_app, window_title=self.active_window, ax_ref="ref-4",
+            ),
+            DesktopElement(
+                id=5, role="AXLink", label="iCloud Drive", bbox=(40, 180, 140, 26), center=(110, 193),
+                actions=["AXPress"], app_name=self.active_app, window_title=self.active_window, ax_ref="ref-5",
+            ),
+        ]
+        return els, []
+
+    def ax_press(self, el: DesktopElement) -> tuple[bool, str]:
+        if self.fail_ax_press:
+            return False, "ax_press_failed"
+        self.events.append(("ax_press", el.label))
+        self.screen_phase = 1
+        return True, "ax:AXPress"
+
+    def ax_set_value(self, el: DesktopElement, text: str) -> tuple[bool, str]:
+        self.events.append(("ax_set_value", (el.label, text)))
+        self.screen_phase = 1
+        return True, "ax:AXSetValue"
+
+    def mouse_click(self, x: int, y: int, clicks: int = 1, button: str = "left") -> None:
+        self.events.append(("mouse_click", (x, y, clicks, button)))
+        self.screen_phase = 1
+
+    def mouse_drag(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300) -> None:
+        self.events.append(("mouse_drag", (x1, y1, x2, y2)))
+
+    def mouse_scroll(self, direction: str, amount: int = 5, x: int | None = None, y: int | None = None) -> None:
+        self.events.append(("mouse_scroll", (direction, amount, x, y)))
+
+    def type_unicode(self, text: str) -> None:
+        self.events.append(("type_unicode", text))
+
+    def press_hotkey(self, keys: list[str]) -> None:
+        self.events.append(("hotkey", keys))
+
+    def open_or_focus_app(self, app_name: str) -> str:
+        self.active_app = app_name
+        self.active_window = f"{app_name} Main"
+        self.screen_phase = 1
+        self.events.append(("open_app", app_name))
+        return f"focused:{app_name}"
+
+
+def test_desktop_engine() -> None:
+    # 1. URL normalization
+    assert normalize_base_url("https://nefon.example.com/v1/") == "https://nefon.example.com"
+    assert normalize_base_url("http://127.0.0.1:8080/") == "http://127.0.0.1:8080"
+
+    # 2. Retina 2x logical mapping + SoM badges + Background AXPress
+    be = MockRetinaMacBackend(sparse=False)
+    ds = SkydiveDesktopSession(backend=be, artifact_dir="/tmp/skydive_unit_shots", background_mode=True, safe_mode=True)
+    obs = ds.observe()
+    assert obs.screen_logical == (1512, 982)
+    assert obs.retina_scale == 2.0
+    assert obs.image_size[0] == 1440  # downsampled cleanly for fast VLM encode
+    assert not obs.grid_overlay
+    assert len(obs.elements) == 5
+    assert "[bg-ok]" in obs.format_prompt_text()
+
+    # Background AXPress does NOT invoke mouse_click!
+    res, obs2 = ds.act_batch([{"type": "click", "id": 1}])
+    assert res[0]["ok"] and res[0]["method"] == "ax:AXPress"
+    assert ("ax_press", "New Folder") in be.events
+    assert not any(ev[0] == "mouse_click" for ev in be.events), f"Background mode should not move mouse: {be.events}"
+    assert obs2.diff.get("pixel_diff_pct", 0) > 50.0
+    print("[OK] Desktop Retina 2x + SoM + Freefall Background AXPress (zero mouse hijack)")
+
+    # 3. Self-healing fallback to mouse_click when AXPress fails
+    be.fail_ax_press = True
+    res, _ = ds.act_batch([{"type": "click", "id": 4}])
+    assert res[0]["ok"] and res[0]["method"] == "mouse:leftx1"
+    assert ("mouse_click", (355, 86, 1, "left")) in be.events
+    print("[OK] Desktop AXPress -> Quartz mouse_click self-healing fallback at exact logical coords")
+
+    # 4. OpenSky Safety Gate blocks destructive "Empty Trash" unless allow_destructive=True
+    be.fail_ax_press = False
+    res_blk, _ = ds.act_batch([{"type": "click", "id": 3}], allow_destructive=False)
+    assert not res_blk[0]["ok"] and res_blk[0].get("blocked_by_safety_gate") is True
+    res_ok, _ = ds.act_batch([{"type": "click", "id": 3}], allow_destructive=True)
+    assert res_ok[0]["ok"] and res_ok[0]["label"] == "Empty Trash"
+    print("[OK] Desktop OpenSky Safety Gate blocks destructive click & respects allow_destructive=True")
+
+    # 5. Sparse AX automatically activates logical coordinate grid + MCP desktop tool calls
+    be_sparse = MockRetinaMacBackend(sparse=True)
+    mcp = SkydiveMcpServer(desktop_backend=be_sparse)
+    blocks, is_err = mcp.call_tool("desktop_observe", {})
+    assert not is_err and blocks[0]["type"] == "text" and "COORDINATE GRID ACTIVE" in blocks[0]["text"]
+    assert blocks[1]["type"] == "image" and blocks[1]["mimeType"] == "image/jpeg"
+    blocks_apps, is_err = mcp.call_tool("desktop_apps", {})
+    assert not is_err and "Finder" in blocks_apps[0]["text"]
+    print("[OK] Desktop sparse-AX auto-grid + MCP desktop_observe/desktop_apps verified")
+
+
+def test_dom_engine() -> None:
+    srv = AdversarialServer(port=0)
+    base = srv.start()
+    sess = SkydiveBrowserSession(viewport=(1280, 800), headless=True, artifact_dir="/tmp/skydive_unit_shots")
+    try:
+        # 1. T01 Occlusion culling: cookie modal blocks background submit button!
+        obs = sess.navigate(f"{base}/t01")
+        assert obs.modals, "T01 must detect blocking modal"
+        labels = [e["label"] for e in obs.elements]
+        assert any("Accept Essential" in l for l in labels), f"Missing modal button: {labels}"
+        assert not any("Submit Priority Ticket" in l for l in labels), f"Occluded submit button leaked through modal: {labels}"
+        print("[OK] T01 modal detection & occlusion culling")
+
+        # 2. T03 Shadow DOM piercing!
+        obs = sess.navigate(f"{base}/t03")
+        shadow_els = [e for e in obs.elements if e.get("inShadow")]
+        assert len(shadow_els) >= 5, f"Expected >=5 shadow DOM elements, got {len(shadow_els)}: {obs.elements}"
+        print(f"[OK] T03 Shadow DOM pierced ({len(shadow_els)} controls)")
+
+        # 3. T04 Nested same-origin iframe piercing!
+        obs = sess.navigate(f"{base}/t04")
+        iframe_els = [e for e in obs.elements if e.get("framePath")]
+        assert len(iframe_els) >= 3, f"Expected >=3 iframe elements, got {len(iframe_els)}: {obs.elements}"
+        print(f"[OK] T04 Iframe pierced ({len(iframe_els)} controls)")
+
+        # 4. T07 Hover menu actuation + range slider fill!
+        obs = sess.navigate(f"{base}/t07")
+        menu = next(e for e in obs.elements if "System Menu" in e["label"])
+        _, obs = sess.act_batch([{"type": "hover", "id": menu["id"]}])
+        fan_opt = next((e for e in obs.elements if "Fan Curve" in e["label"]), None)
+        assert fan_opt is not None, f"Hover failed to reveal Fan Curve Settings: {[e['label'] for e in obs.elements]}"
+        _, obs = sess.act_batch([{"type": "click", "id": fan_opt["id"]}])
+        slider = next(e for e in obs.elements if e.get("type") == "range")
+        save_btn = next(e for e in obs.elements if "Save Fan" in e["label"])
+        _, obs = sess.act_batch([
+            {"type": "fill", "id": slider["id"], "text": "75"},
+            {"type": "click", "id": save_btn["id"]},
+        ])
+        assert get_state("T07").get("duty") == 75, f"T07 slider failed: {get_state('T07')}"
+        print("[OK] T07 hover menu + range slider exact fill=75")
+
+        # 5. T08 Canvas UI detection + click_xy!
+        obs = sess.navigate(f"{base}/t08")
+        assert len(obs.canvases) == 1, f"T08 must detect canvas: {obs.canvases}"
+        cv = obs.canvases[0]
+        _, obs = sess.act_batch([{"type": "click_xy", "x": cv["x"] + 467, "y": cv["y"] + 262}])
+        assert get_state("T08").get("calibrated") is True, f"T08 canvas click failed: {get_state('T08')}"
+        assert obs.diff.get("pixel_diff_pct", 0) > 0.1, f"T08 pixel diff expected > 0.1%: {obs.diff}"
+        print(f"[OK] T08 Canvas visual detection + click_xy + pixel_diff={obs.diff['pixel_diff_pct']:.2f}%")
+
+        # 6. T10 Multi-tab + CSV download!
+        reset_state()
+        obs = sess.navigate(f"{base}/t10")
+        vault_link = next(e for e in obs.elements if "Open OTP Vault" in e["label"])
+        _, obs = sess.act_batch([{"type": "click", "id": vault_link["id"]}])
+        assert len(obs.tabs) == 2 and obs.active_tab == 1, f"New tab auto-focus failed: tabs={obs.tabs} active={obs.active_tab}"
+        assert "SKY-7391-OK" in obs.visible_text, "Vault OTP not visible in Tab 1"
+        _, obs = sess.act_batch([{"type": "switch_tab", "tab_index": 0}])
+        otp_in = next(e for e in obs.elements if e["tag"] == "input")
+        ver_btn = next(e for e in obs.elements if "Verify Code" in e["label"])
+        _, obs = sess.act_batch([
+            {"type": "fill", "id": otp_in["id"], "text": "SKY-7391-OK"},
+            {"type": "click", "id": ver_btn["id"]},
+        ])
+        dl_btn = next(e for e in obs.elements if "Download Audit CSV" in e["label"])
+        _, obs = sess.act_batch([{"type": "click", "id": dl_btn["id"]}, {"type": "wait", "ms": 300}])
+        assert len(obs.downloads) >= 1 and obs.downloads[0]["bytes"] > 20, f"CSV download failed: {obs.downloads}"
+        print(f"[OK] T10 Multi-tab auto-switch + CSV download ({obs.downloads[0]['filename']}, {obs.downloads[0]['bytes']}B)")
+    finally:
+        sess.close()
+        srv.stop()
+
+
+def test_mcp_protocol() -> None:
+    srv = AdversarialServer(port=0)
+    base = srv.start()
+    proc = subprocess.Popen(
+        [sys.executable, str(ROOT / "nefon_skydive/mcp_server.py")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert proc.stdin and proc.stdout
+    try:
+        def rpc(obj: dict) -> dict:
+            proc.stdin.write(json.dumps(obj) + "\n")
+            proc.stdin.flush()
+            line = proc.stdout.readline()
+            return json.loads(line)
+
+        r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
+        assert r1["result"]["serverInfo"]["name"] == "nefon-skydive"
+        assert r1["result"]["serverInfo"]["version"] == "0.2.0"
+        r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        tnames = [t["name"] for t in r2["result"]["tools"]]
+        expected_tools = {
+            "desktop_apps", "desktop_observe", "desktop_act", "desktop_run_task",
+            "navigate", "observe", "act", "extract", "run_task", "close",
+        }
+        assert expected_tools.issubset(set(tnames)), tnames
+        r3 = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "navigate", "arguments": {"url": f"{base}/t03"}}})
+        blocks = r3["result"]["content"]
+        assert blocks[0]["type"] == "text" and "(shadow)" in blocks[0]["text"]
+        assert blocks[1]["type"] == "image" and blocks[1]["mimeType"] == "image/jpeg" and len(blocks[1]["data"]) > 2000
+        r4 = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "desktop_apps", "arguments": {}}})
+        assert not r4["result"]["isError"] and "permissions" in r4["result"]["content"][0]["text"]
+        rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "close", "arguments": {}}})
+        print(f"[OK] Unified MCP JSON-RPC stdio server verified ({len(tnames)} tools, native image block={len(blocks[1]['data'])} b64 chars)")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+        srv.stop()
+
+
+if __name__ == "__main__":
+    test_desktop_engine()
+    test_dom_engine()
+    test_mcp_protocol()
+    print("ALL OFFLINE SKYDIVE DESKTOP + WEB + UNIFIED MCP TESTS PASSED!")

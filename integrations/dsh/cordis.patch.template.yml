@@ -1,0 +1,79 @@
+# Complete DeepSeek Harness (dsh) profile patch (`~/.dsh/profiles/<profile>/cordis.patch.yml`)
+# Connects `dsh` directly to your running Nefon DeepSeek-V4.1-Flash server + enables `mcp-skydive`
+# (OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA tools) by default in every session.
+#
+# Replace https://YOUR-NEFON-HOST with your Nefon URL (e.g. Cloudflare Tunnel or http://127.0.0.1:8080)
+# and export NEFON_API_KEY in ~/.zshrc (or ~/.nefon-skydive/env).
+- id: llm-deepseek
+  config:
+    baseURL: https://YOUR-NEFON-HOST
+    apiKeyEnv: NEFON_API_KEY
+    defaultContextWindow: 262144
+    maxTokens: 32768
+    streamIdleTimeoutMs: 300000
+    reasoningEffort: low
+    models:
+      - id: deepseek-v4.1-flash
+        name: DeepSeek-V4.1-Flash (Nefon TP4)
+        contextWindow: 262144
+        maxTokens: 32768
+        inputModalities:
+          - text
+          - image
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+      - id: deepseek-v4.1-flash-cua
+        name: DeepSeek-V4.1-Flash CUA Fast Actor (409ms Vision)
+        contextWindow: 262144
+        maxTokens: 8192
+        inputModalities:
+          - text
+          - image
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+      - id: deepseek-v4.1-flash-fast
+        name: DeepSeek-V4.1-Flash Fast (Subagent)
+        contextWindow: 262144
+        maxTokens: 16384
+        inputModalities:
+          - text
+          - image
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+      - id: deepseek-v4.1-flash-instant
+        name: DeepSeek-V4.1-Flash Instant (No-Think)
+        contextWindow: 262144
+        maxTokens: 8192
+        inputModalities:
+          - text
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-v4.1-flash
+    reasoningEffort: low
+- id: session-title-llm
+  config:
+    targetWords: 5
+    targetCjkCharacters: 10
+    maxInputBytes: 4096
+    maxOutputTokens: 32
+    timeoutMs: 30000
+- insert:
+    - id: mcp-skydive
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: skydive
+        transport: stdio
+        command: nefon-skydive-mcp
+        args: []
+        env:
+          NEFON_BASE_URL: https://YOUR-NEFON-HOST
+          SKYDIVE_HEADLESS: '0'
+          SKYDIVE_BACKGROUND_MODE: '1'
+          SKYDIVE_SAFE_MODE: '1'
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000
+        toolLoading: eager
+        failOnStartupError: true
