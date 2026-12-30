@@ -5,8 +5,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | bash
 #
 # Non-interactive run:
-#   NEFON_BASE_URL="https://nefon.yourdomain.com" NEFON_API_KEY="your-key" \
-#     curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
+#     NEFON_BASE_URL="https://nefon.yourdomain.com" NEFON_API_KEY="your-key" bash
 
 set -euo pipefail
 
@@ -129,10 +129,12 @@ if [ "$SKIP_DSH_INSTALL" != "1" ]; then
   if command -v dsh >/dev/null 2>&1; then
     echo "[4/6] DeepSeek Harness (dsh) already installed: $(command -v dsh) ($(dsh --version 2>/dev/null || echo 'ok'))"
   elif command -v npm >/dev/null 2>&1; then
-    echo "[4/6] Installing DeepSeek Harness (@deepseek-ai/dsh) via npm..."
-    npm install -g @deepseek-ai/dsh
+    echo "[4/6] Installing DeepSeek Harness (@deepseek-ai/dsh@latest) via npm..."
+    npm install -g @deepseek-ai/dsh@latest || npm install -g @deepseek-ai/dsh@0.4.0-rc.2 || {
+      echo "[WARN] Failed to install @deepseek-ai/dsh globally (try: npm install -g @deepseek-ai/dsh@latest)" >&2
+    }
   else
-    echo "[4/6] npm not found — install Node.js first (macOS: brew install node), then run: npm install -g @deepseek-ai/dsh"
+    echo "[4/6] npm not found — install Node.js first (macOS: brew install node), then run: npm install -g @deepseek-ai/dsh@latest"
   fi
 else
   echo "[4/6] Skipping dsh CLI install (--skip-dsh)"
@@ -311,7 +313,7 @@ echo ""
 echo "Next steps:"
 echo "  1. Reload shell:     source $SHELL_RC"
 if ! command -v dsh >/dev/null 2>&1; then
-  echo "  2. Install Node+dsh: brew install node && npm install -g @deepseek-ai/dsh"
+  echo "  2. Install Node+dsh: brew install node && npm install -g @deepseek-ai/dsh@latest"
   echo "  3. Launch dsh Web:   dsh web"
 else
   echo "  2. Launch dsh Web:   dsh web"

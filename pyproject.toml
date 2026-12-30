@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nefon-skydive"
-version = "0.2.1"
+version = "0.2.2"
 description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) MCP plugin powered by Nefon DeepSeek-V4.1-Flash"
 readme = "README.md"
 license = "MIT"

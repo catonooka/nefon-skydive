@@ -60,9 +60,8 @@ curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/script
 Or non-interactively (replace with your Nefon Cloudflare Tunnel or LAN URL):
 
 ```bash
-NEFON_BASE_URL="https://nefon.yourdomain.com" \
-NEFON_API_KEY="your-nefon-api-key" \
-  curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | bash
+curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
+  NEFON_BASE_URL="https://nefon.yourdomain.com" NEFON_API_KEY="your-nefon-api-key" bash
 ```
 
 The installer automatically:
@@ -89,7 +88,7 @@ nefon-skydive-doctor --capture-test
 
 ### Step 3 — Use Inside DeepSeek Harness (`dsh`)
 
-Install `dsh` if you don't have it yet (`npm install -g @deepseek-ai/dsh`), then launch:
+Install `dsh` if you don't have it yet (`npm install -g @deepseek-ai/dsh@latest`), then launch:
 
 ```bash
 # Interactive Web UI (Nefon DeepSeek-V4.1-Flash + Skydive Desktop & Web pre-enabled!)
