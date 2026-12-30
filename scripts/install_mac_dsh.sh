@@ -64,13 +64,17 @@ prompt_input() {
   printf "%s" "$ans"
 }
 
-# Load previous env if re-running installer
+# Load previous env if re-running installer (without clobbering caller-supplied NEFON_BASE_URL / NEFON_API_KEY)
+_CALLER_BASE_URL="${NEFON_BASE_URL:-}"
+_CALLER_API_KEY="${NEFON_API_KEY:-}"
 if [ -f "$INSTALL_DIR/env" ]; then
   set -a
   # shellcheck disable=SC1090
   source "$INSTALL_DIR/env"
   set +a
 fi
+[ -n "$_CALLER_BASE_URL" ] && NEFON_BASE_URL="$_CALLER_BASE_URL"
+[ -n "$_CALLER_API_KEY" ] && NEFON_API_KEY="$_CALLER_API_KEY"
 
 if [ -z "${NEFON_BASE_URL:-}" ]; then
   NEFON_BASE_URL="$(prompt_input 'Enter your running Nefon server URL (e.g. https://sv41.example.com/nefon or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
