@@ -130,9 +130,11 @@ if [ "$SKIP_DSH_INSTALL" != "1" ]; then
     echo "[4/6] DeepSeek Harness (dsh) already installed: $(command -v dsh) ($(dsh --version 2>/dev/null || echo 'ok'))"
   elif command -v npm >/dev/null 2>&1; then
     echo "[4/6] Installing DeepSeek Harness (@deepseek-ai/dsh@latest) via npm..."
-    npm install -g @deepseek-ai/dsh@latest || npm install -g @deepseek-ai/dsh@0.4.0-rc.2 || {
-      echo "[WARN] Failed to install @deepseek-ai/dsh globally (try: npm install -g @deepseek-ai/dsh@latest)" >&2
+    mkdir -p "$HOME/.local"
+    npm install -g --prefix "$HOME/.local" @deepseek-ai/dsh@latest || npm install -g @deepseek-ai/dsh@latest || {
+      echo "[WARN] Failed to install @deepseek-ai/dsh (try: npm install -g --prefix ~/.local @deepseek-ai/dsh@latest)" >&2
     }
+    export PATH="$HOME/.local/bin:$PATH"
   else
     echo "[4/6] npm not found — install Node.js first (macOS: brew install node), then run: npm install -g @deepseek-ai/dsh@latest"
   fi
@@ -162,7 +164,7 @@ if [ ! -f "$SHELL_RC" ] || ! grep -qF "$MARKER" "$SHELL_RC"; then
     echo ""
     echo "$MARKER"
     echo "[ -f \"$INSTALL_DIR/env\" ] && source \"$INSTALL_DIR/env\""
-    echo "export PATH=\"$VENV_DIR/bin:\$PATH\""
+    echo "export PATH=\"$HOME/.local/bin:$VENV_DIR/bin:\$PATH\""
   } >> "$SHELL_RC"
   echo "  -> Added nefon-skydive env & PATH hook to $SHELL_RC"
 fi
