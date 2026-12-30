@@ -229,9 +229,9 @@ if [ -d "$DSH_HOME_DIR/profiles/tui" ] && [ ! -f "$DSH_HOME_DIR/profiles/tui/pac
   rm -rf "$DSH_HOME_DIR/profiles/tui"
 fi
 
-# Include Electron `desktop` profile automatically if already installed on macOS
+# Include Electron `desktop` profile automatically if present on macOS
 ALL_PROFILES="$PROFILES"
-if [ -f "$DSH_HOME_DIR/profiles/desktop/package.json" ] && ! printf " %s " "$ALL_PROFILES" | grep -q " desktop "; then
+if [ -d "$DSH_HOME_DIR/profiles/desktop" ] && ! printf " %s " "$ALL_PROFILES" | grep -q " desktop "; then
   ALL_PROFILES="$ALL_PROFILES desktop"
 fi
 
