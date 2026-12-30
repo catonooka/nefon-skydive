@@ -86,6 +86,8 @@ NEFON_BASE_URL="${NEFON_BASE_URL%/v1}"
 if [ -z "${NEFON_API_KEY:-}" ]; then
   NEFON_API_KEY="$(prompt_input 'Enter NEFON_API_KEY (input hidden, press Enter if keyless): ' '' 1)"
 fi
+# Strip accidental whitespace, quotes, or "NEFON_API_KEY=" prefix if user copied the full env line
+NEFON_API_KEY="$(printf '%s' "$NEFON_API_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^export[[:space:]]+//; s/^NEFON_API_KEY=//; s/^["'"'"']//; s/["'"'"']$//')"
 
 # 1. Check Python >= 3.10
 PYTHON_BIN=""
