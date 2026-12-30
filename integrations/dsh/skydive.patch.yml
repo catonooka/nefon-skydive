@@ -4,7 +4,6 @@
 # (or run scripts/install_mac_dsh.sh which generates this automatically).
 #
 # Usage:
-#   dsh tui --patch ~/.dsh/patches/skydive.yml
 #   dsh web --patch ~/.dsh/patches/skydive.yml
 #   dsh headless --patch ~/.dsh/patches/skydive.yml --permission-mode danger-full-access "Open Safari and search..."
 - insert:

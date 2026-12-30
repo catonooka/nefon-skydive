@@ -11,7 +11,7 @@ By **catonooka**: [GitHub](https://github.com/catonooka) · [X / Twitter](https:
 ```mermaid
 flowchart LR
     subgraph MAC["Your MacBook (macOS) or Linux Workstation"]
-        DSH["DeepSeek Harness (`dsh` TUI / Web / Headless)<br/>(or Claude Code / Cursor MCP)"]
+        DSH["DeepSeek Harness (`dsh` Web / Desktop / Headless)<br/>(or Claude Code / Cursor MCP)"]
         MCP["nefon-skydive-mcp (Stdio MCP Server)"]
         DESK["macOS Desktop Engine<br/>Retina Capture + AXUIElement SoM<br/>Background AXPress + Quartz CGEvent<br/>OpenSky Safety Gate"]
         WEB["Skyvern 2.0 Web Engine<br/>Playwright + Shadow/Iframe/Canvas SoM<br/>4-Stage Self-Healing + CDP Attach"]
@@ -68,7 +68,7 @@ NEFON_API_KEY="your-nefon-api-key" \
 The installer automatically:
 1. Creates an isolated Python venv at `~/.nefon-skydive/.venv` and installs `nefon-skydive` (including macOS `PyObjC` Quartz/Cocoa/ApplicationServices wheels + Playwright Chromium).
 2. Saves your `NEFON_BASE_URL` & `NEFON_API_KEY` with `chmod 600` in `~/.nefon-skydive/env` and wires `~/.zshrc`.
-3. Configures `~/.dsh/profiles/{tui,web,headless}/cordis.patch.yml` to point **`dsh`** to your running Nefon engine (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-cua`, `deepseek-v4.1-flash-fast`) AND registers `mcp-skydive` automatically!
+3. Auto-installs `@deepseek-ai/dsh` (if `npm` is available), configures `~/.dsh/profiles/{web,headless}/cordis.patch.yml` (plus `desktop` if installed) to point **`dsh`** to your running Nefon engine (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-cua`, `deepseek-v4.1-flash-fast`), and registers `mcp-skydive` automatically!
 4. Runs `nefon-skydive-doctor` to verify macOS permissions, Retina display scaling, Playwright, and your live Nefon `/health` endpoint.
 
 ### Step 2 — Grant 2 One-Time macOS Permissions (for Desktop Control)
@@ -92,10 +92,7 @@ nefon-skydive-doctor --capture-test
 Install `dsh` if you don't have it yet (`npm install -g @deepseek-ai/dsh`), then launch:
 
 ```bash
-# Interactive TUI (Nefon DeepSeek-V4.1-Flash + Skydive Desktop & Web pre-enabled!)
-dsh tui
-
-# Or Web UI
+# Interactive Web UI (Nefon DeepSeek-V4.1-Flash + Skydive Desktop & Web pre-enabled!)
 dsh web
 
 # Or one-shot headless task

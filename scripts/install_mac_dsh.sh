@@ -15,8 +15,9 @@ INSTALL_DIR="${SKYDIVE_HOME:-$HOME/.nefon-skydive}"
 VENV_DIR="$INSTALL_DIR/.venv"
 ART_DIR="$INSTALL_DIR/artifacts"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
-PROFILES="${SKYDIVE_DSH_PROFILES:-tui web headless}"
+PROFILES="${SKYDIVE_DSH_PROFILES:-web headless}"
 SKIP_PLAYWRIGHT="${SKYDIVE_SKIP_PLAYWRIGHT:-0}"
+SKIP_DSH_INSTALL="${SKYDIVE_SKIP_DSH_INSTALL:-0}"
 HEADLESS_DEFAULT="0"
 if [ "$(uname -s)" != "Darwin" ]; then
   HEADLESS_DEFAULT="1"
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
     --headless) SKYDIVE_HEADLESS_VAL="1"; shift ;;
     --headed) SKYDIVE_HEADLESS_VAL="0"; shift ;;
     --skip-playwright) SKIP_PLAYWRIGHT="1"; shift ;;
+    --skip-dsh) SKIP_DSH_INSTALL="1"; shift ;;
     --profiles) PROFILES="$2"; shift 2 ;;
     *) echo "Unknown arg: $1" >&2; exit 1 ;;
   esac
@@ -71,7 +73,7 @@ if [ -f "$INSTALL_DIR/env" ]; then
 fi
 
 if [ -z "${NEFON_BASE_URL:-}" ]; then
-  NEFON_BASE_URL="$(prompt_input 'Enter your running Nefon server URL (e.g. https://nefon.yourdomain.com or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
+  NEFON_BASE_URL="$(prompt_input 'Enter your running Nefon server URL (e.g. https://sv41.example.com/nefon or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
 fi
 # Strip trailing slash and /v1
 NEFON_BASE_URL="${NEFON_BASE_URL%/}"
@@ -95,7 +97,7 @@ if [ -z "$PYTHON_BIN" ]; then
   echo "[ERROR] Python >= 3.10 is required. On macOS install via: brew install python@3.12" >&2
   exit 1
 fi
-echo "[1/5] Using Python: $PYTHON_BIN ($("$PYTHON_BIN" --version))"
+echo "[1/6] Using Python: $PYTHON_BIN ($("$PYTHON_BIN" --version))"
 
 # 2. Create venv & install nefon-skydive (with macOS PyObjC Quartz/Cocoa/AX frameworks!)
 mkdir -p "$INSTALL_DIR" "$ART_DIR"
@@ -107,7 +109,7 @@ if [ ! -d "$VENV_DIR" ]; then
   fi
 fi
 
-echo "[2/5] Installing nefon-skydive from $REPO_URL ..."
+echo "[2/6] Installing nefon-skydive from $REPO_URL ..."
 if command -v uv >/dev/null 2>&1; then
   uv pip install --python "$VENV_DIR/bin/python" --upgrade "git+${REPO_URL}"
 else
@@ -116,13 +118,27 @@ else
 fi
 
 if [ "$SKIP_PLAYWRIGHT" != "1" ]; then
-  echo "[3/5] Installing Playwright Chromium browser for Skyvern 2.0 Web tools..."
+  echo "[3/6] Installing Playwright Chromium browser for Skyvern 2.0 Web tools..."
   "$VENV_DIR/bin/playwright" install chromium
 else
-  echo "[3/5] Skipping Playwright Chromium (--skip-playwright)"
+  echo "[3/6] Skipping Playwright Chromium (--skip-playwright)"
 fi
 
-# 3. Save secure env file (chmod 600 — never prints key!)
+# 4. Install DeepSeek Harness (`@deepseek-ai/dsh`) automatically if missing
+if [ "$SKIP_DSH_INSTALL" != "1" ]; then
+  if command -v dsh >/dev/null 2>&1; then
+    echo "[4/6] DeepSeek Harness (dsh) already installed: $(command -v dsh) ($(dsh --version 2>/dev/null || echo 'ok'))"
+  elif command -v npm >/dev/null 2>&1; then
+    echo "[4/6] Installing DeepSeek Harness (@deepseek-ai/dsh) via npm..."
+    npm install -g @deepseek-ai/dsh
+  else
+    echo "[4/6] npm not found — install Node.js first (macOS: brew install node), then run: npm install -g @deepseek-ai/dsh"
+  fi
+else
+  echo "[4/6] Skipping dsh CLI install (--skip-dsh)"
+fi
+
+# Save secure env file (chmod 600 — never prints key!)
 cat > "$INSTALL_DIR/env" <<EOF
 export NEFON_BASE_URL="$NEFON_BASE_URL"
 export NEFON_API_KEY="$NEFON_API_KEY"
@@ -149,8 +165,19 @@ if [ ! -f "$SHELL_RC" ] || ! grep -qF "$MARKER" "$SHELL_RC"; then
   echo "  -> Added nefon-skydive env & PATH hook to $SHELL_RC"
 fi
 
-# 4. Generate dsh patch + configure dsh profiles (tui, web, headless)
-echo "[4/5] Configuring DeepSeek Harness (dsh) profiles: $PROFILES"
+# Clean up any unbootstrapped `tui` directory created by v0.2.0 (dsh ships `web` & `headless`, not `tui`)
+if [ -d "$DSH_HOME_DIR/profiles/tui" ] && [ ! -f "$DSH_HOME_DIR/profiles/tui/package.json" ]; then
+  rm -rf "$DSH_HOME_DIR/profiles/tui"
+fi
+
+# Include Electron `desktop` profile automatically if already installed on macOS
+ALL_PROFILES="$PROFILES"
+if [ -f "$DSH_HOME_DIR/profiles/desktop/package.json" ] && ! printf " %s " "$ALL_PROFILES" | grep -q " desktop "; then
+  ALL_PROFILES="$ALL_PROFILES desktop"
+fi
+
+# 5. Generate dsh patch + configure dsh profiles (web, headless, and desktop if present)
+echo "[5/6] Configuring DeepSeek Harness (dsh) profiles: $ALL_PROFILES"
 mkdir -p "$DSH_HOME_DIR/patches"
 
 cat > "$DSH_HOME_DIR/patches/skydive.yml" <<EOF
@@ -175,7 +202,7 @@ cat > "$DSH_HOME_DIR/patches/skydive.yml" <<EOF
         failOnStartupError: true
 EOF
 
-for prof in $PROFILES; do
+for prof in $ALL_PROFILES; do
   PDIR="$DSH_HOME_DIR/profiles/$prof"
   mkdir -p "$PDIR"
   PFILE="$PDIR/cordis.patch.yml"
@@ -262,9 +289,9 @@ EOF
   echo "  -> Configured $PFILE"
 done
 
-# 5. Run doctor check
+# 6. Run doctor check
 echo ""
-echo "[5/5] Running nefon-skydive-doctor..."
+echo "[6/6] Running nefon-skydive-doctor..."
 set +e
 NEFON_BASE_URL="$NEFON_BASE_URL" NEFON_API_KEY="$NEFON_API_KEY" "$VENV_DIR/bin/nefon-skydive-doctor"
 set -e
@@ -282,15 +309,12 @@ if [ "$(uname -s)" = "Darwin" ]; then
 fi
 echo ""
 echo "Next steps:"
-echo "  1. Reload shell:   source $SHELL_RC"
+echo "  1. Reload shell:     source $SHELL_RC"
 if ! command -v dsh >/dev/null 2>&1; then
-  echo "  2. Install dsh:    npm install -g @deepseek-ai/dsh"
-  echo "  3. Launch dsh TUI: dsh tui"
+  echo "  2. Install Node+dsh: brew install node && npm install -g @deepseek-ai/dsh"
+  echo "  3. Launch dsh Web:   dsh web"
 else
-  echo "  2. Launch dsh TUI: dsh tui"
-  echo "     or dsh Web UI:  dsh web"
+  echo "  2. Launch dsh Web:   dsh web"
+  echo "  3. Or run headless:  dsh headless --permission-mode danger-full-access \"Use skydive desktop to inspect my screen and open Calculator\""
 fi
-echo "  3. Try asking dsh:"
-echo "     \"Use skydive desktop to inspect my screen and open Calculator\""
-echo "     \"Use skydive to open https://github.com/catonooka/nefon and summarize the latest release\""
 echo ""
