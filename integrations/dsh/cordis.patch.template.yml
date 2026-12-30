@@ -48,6 +48,10 @@
           - text
         systemPromptUpdate: in-history
         toolUpdate: addition-only
+- id: credentials
+  disabled: false
+- id: llm-deepseek-account
+  disabled: true
 - id: agent-default-model
   config:
     provider: deepseek-official

@@ -157,6 +157,57 @@ export SKYDIVE_ARTIFACT_DIR="$ART_DIR"
 EOF
 chmod 600 "$INSTALL_DIR/env"
 
+# Also persist NEFON_API_KEY into ~/.dsh/.credentials.yaml so dsh web & Desktop App ALWAYS show Nefon models
+# (even when launched outside a shell or before reloading ~/.zshrc!)
+if [ -n "$NEFON_API_KEY" ]; then
+  mkdir -p "$DSH_HOME_DIR"
+  NEFON_API_KEY="$NEFON_API_KEY" DSH_CRED_PATH="$DSH_HOME_DIR/.credentials.yaml" "$VENV_DIR/bin/python" - <<'PY'
+import os
+from pathlib import Path
+
+key = os.environ["NEFON_API_KEY"]
+p = Path(os.environ["DSH_CRED_PATH"])
+lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+out = []
+has_version = False
+in_refs = False
+wrote_key = False
+for ln in lines:
+    s = ln.strip()
+    if s.startswith("version:"):
+        has_version = True
+        out.append(ln)
+        continue
+    if s == "refs:":
+        in_refs = True
+        out.append(ln)
+        continue
+    if in_refs and ln and not ln[0].isspace():
+        if not wrote_key:
+            out.append(f'  NEFON_API_KEY: "{key}"')
+            wrote_key = True
+        in_refs = False
+    if in_refs and s.startswith("NEFON_API_KEY:"):
+        out.append(f'  NEFON_API_KEY: "{key}"')
+        wrote_key = True
+        continue
+    out.append(ln)
+
+if not has_version:
+    out.insert(0, "version: 1")
+if not wrote_key:
+    if not any(l.strip() == "refs:" for l in out):
+        out.append("refs:")
+    # Append right after refs: or at end of refs block
+    idx = next(i for i, l in enumerate(out) if l.strip() == "refs:")
+    out.insert(idx + 1, f'  NEFON_API_KEY: "{key}"')
+
+p.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
+os.chmod(p, 0o600)
+PY
+  echo "  -> Stored NEFON_API_KEY in $DSH_HOME_DIR/.credentials.yaml (chmod 600)"
+fi
+
 # Wire shell profile cleanly (idempotent)
 SHELL_RC="$HOME/.zshrc"
 if [ "$(uname -s)" != "Darwin" ] && [ -f "$HOME/.bashrc" ] && [ ! -f "$HOME/.zshrc" ]; then
@@ -263,6 +314,10 @@ for prof in $ALL_PROFILES; do
           - text
         systemPromptUpdate: in-history
         toolUpdate: addition-only
+- id: credentials
+  disabled: false
+- id: llm-deepseek-account
+  disabled: true
 - id: agent-default-model
   config:
     provider: deepseek-official
