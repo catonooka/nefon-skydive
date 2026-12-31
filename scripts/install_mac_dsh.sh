@@ -149,6 +149,29 @@ if [ "$ATTACH_ONLY" = "0" ]; then
       BASE_URL_IN="$(prompt_input 'Enter your DeepSeek/Nefon API URL (e.g. https://sv41.example.com/nefon or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
     fi
   fi
+  # Verify existing DEEPSEEK_API_KEY actually authenticates against BASE_URL_IN (avoid reusing a stale cloud key!)
+  if [ -z "$API_KEY_IN" ] && [ -n "$EXISTING_KEY_OK" ]; then
+    KEY_WORKS="$("$VENV_DIR/bin/python" - "$BASE_URL_IN" <<'PY' 2>/dev/null || true
+import sys, urllib.request
+from nefon_skydive.dsh_config import normalize_base_url, read_dsh_credentials_refs
+base = normalize_base_url(sys.argv[1])
+key = read_dsh_credentials_refs().get("DEEPSEEK_API_KEY", "")
+if not key:
+    sys.exit(0)
+req = urllib.request.Request(f"{base}/v1/models", headers={"Authorization": f"Bearer {key}", "User-Agent": "nefon-skydive/0.3"})
+try:
+    with urllib.request.urlopen(req, timeout=6) as r:
+        if r.status == 200:
+            print("1")
+except Exception:
+    pass
+PY
+)"
+    if [ "$KEY_WORKS" != "1" ]; then
+      echo "  -> Existing DEEPSEEK_API_KEY in ~/.dsh/.credentials.yaml did not authenticate against $BASE_URL_IN (401)."
+      EXISTING_KEY_OK=""
+    fi
+  fi
   if [ -z "$API_KEY_IN" ] && [ -z "$EXISTING_KEY_OK" ]; then
     API_KEY_IN="$(prompt_input 'Enter your single API key (saved once in ~/.dsh/.credentials.yaml; press Enter to paste later in dsh Settings UI): ' '' 1)"
   fi
