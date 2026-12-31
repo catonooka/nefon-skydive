@@ -14,8 +14,9 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
-from .agent_loop import AgentConfig, _extract_json_obj, load_nefon_api_key, normalize_base_url
+from .agent_loop import AgentConfig, _extract_json_obj
 from .desktop_session import DesktopObservation, SkydiveDesktopSession
+from .dsh_config import resolve_connection
 
 
 DESKTOP_ACTION_SCHEMA: dict[str, Any] = {
@@ -140,9 +141,16 @@ class SkydiveDesktopAgent:
     def __init__(self, session: SkydiveDesktopSession, cfg: AgentConfig | None = None) -> None:
         self.session = session
         self.cfg = cfg or AgentConfig()
-        self.cfg.base_url = normalize_base_url(self.cfg.base_url)
-        if not self.cfg.api_key:
-            self.cfg.api_key = load_nefon_api_key()
+        conn = resolve_connection(
+            base_url_override=self.cfg.base_url,
+            api_key_override=self.cfg.api_key,
+        )
+        self.cfg.base_url = conn.base_url
+        self.cfg.api_key = conn.api_key
+        if not self.cfg.s1_model:
+            self.cfg.s1_model = conn.s1_model
+        if not self.cfg.s2_model:
+            self.cfg.s2_model = conn.s2_model
 
     def _call_llm(
         self,

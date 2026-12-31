@@ -49,7 +49,9 @@ Run `nefon-skydive` directly on your MacBook so DeepSeek Harness (`dsh`) can see
 
 ---
 
-## 60-Second MacBook Setup (DeepSeek Harness `dsh` + Live Nefon Engine)
+## 60-Second MacBook Setup (1 Endpoint · 1 Key · 1-Click Toggle)
+
+`nefon-skydive` shares the **exact same single endpoint (`baseURL`) and single API key (`DEEPSEEK_API_KEY`)** that you configure once in **DeepSeek Harness (`dsh`)** — no duplicate env files, no second API key, and a native **1-click ON/OFF toggle** inside `dsh`!
 
 ### Step 1 — Run the 1-Command Installer on your MacBook
 
@@ -57,18 +59,18 @@ Run `nefon-skydive` directly on your MacBook so DeepSeek Harness (`dsh`) can see
 curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | bash
 ```
 
-Or non-interactively (replace with your Nefon Cloudflare Tunnel or LAN URL):
+Or non-interactively (or pass `--attach-only` to keep your existing `dsh` LLM config 100% untouched):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
-  NEFON_BASE_URL="https://nefon.yourdomain.com" NEFON_API_KEY="your-nefon-api-key" bash
+  DEEPSEEK_BASE_URL="https://sv41.example.com/nefon" DEEPSEEK_API_KEY="your-single-api-key" bash
 ```
 
 The installer automatically:
-1. Creates an isolated Python venv at `~/.nefon-skydive/.venv` and installs `nefon-skydive` (including macOS `PyObjC` Quartz/Cocoa/ApplicationServices wheels + Playwright Chromium).
-2. Saves your `NEFON_BASE_URL` & `NEFON_API_KEY` with `chmod 600` in `~/.nefon-skydive/env` and wires `~/.zshrc`.
-3. Auto-installs `@deepseek-ai/dsh` (if `npm` is available), configures `~/.dsh/profiles/{web,headless}/cordis.patch.yml` (plus `desktop` if installed) to point **`dsh`** to your running Nefon engine (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-cua`, `deepseek-v4.1-flash-fast`), and registers `mcp-skydive` automatically!
-4. Runs `nefon-skydive-doctor` to verify macOS permissions, Retina display scaling, Playwright, and your live Nefon `/health` endpoint.
+1. Creates an isolated Python venv at `~/.nefon-skydive/.venv` and installs `nefon-skydive` (macOS `PyObjC` Quartz/Cocoa/AX + Playwright Chromium).
+2. Auto-installs `@deepseek-ai/dsh@latest` into `~/.local` (no `sudo` required).
+3. Non-destructively configures `~/.dsh/profiles/{web,headless,desktop}/cordis.patch.yml` with **one endpoint + one key (`DEEPSEEK_API_KEY` in `~/.dsh/.credentials.yaml`)** and mounts `skydive` inside **`mcp-manager`** so you can toggle it **ON/OFF live with 1 click** right in the `dsh` UI (or via `nefon-skydive-toggle on | off | status`).
+4. Runs `nefon-skydive-doctor` to verify your single endpoint/key, toggle state, macOS permissions, and live Nefon server.
 
 ### Step 2 — Grant 2 One-Time macOS Permissions (for Desktop Control)
 
@@ -86,13 +88,16 @@ source ~/.zshrc
 nefon-skydive-doctor --capture-test
 ```
 
-### Step 3 — Use Inside DeepSeek Harness (`dsh`)
-
-Install `dsh` if you don't have it yet (`npm install -g @deepseek-ai/dsh@latest`), then launch:
+### Step 3 — Use & Toggle Flexibly Inside DeepSeek Harness (`dsh`)
 
 ```bash
-# Interactive Web UI (Nefon DeepSeek-V4.1-Flash + Skydive Desktop & Web pre-enabled!)
+# Interactive Web UI (1 endpoint + 1 key + Skydive toggleable in Plugins/MCP UI!)
 dsh web
+
+# Toggle Skydive ON/OFF anytime from terminal (live hot-reload in dsh web/Desktop!)
+nefon-skydive-toggle off
+nefon-skydive-toggle on
+nefon-skydive-toggle status
 
 # Or one-shot headless task
 dsh headless --permission-mode danger-full-access \
@@ -135,9 +140,9 @@ SKYDIVE_CDP_URL="http://127.0.0.1:9222" nefon-skydive --url "https://github.com"
 
 | Env Variable | Default | Description |
 | :--- | :--- | :--- |
-| `NEFON_BASE_URL` | `http://127.0.0.1:8080` | Your Nefon (or OpenAI-compatible VLM) server base URL |
-| `NEFON_API_KEY` | *(auto)* | Bearer API key (also auto-loaded from `~/.nefon-skydive/env`) |
-| `SKYDIVE_HEADLESS` | `0` on macOS installer (`1` default) | Set `0` to show the Playwright browser window live |
+| `DEEPSEEK_BASE_URL` | *(auto from `~/.dsh`)* | Optional override; by default auto-reads `llm-deepseek.baseURL` straight from `~/.dsh`! |
+| `DEEPSEEK_API_KEY` | *(auto from `~/.dsh/.credentials.yaml`)* | Optional override; by default auto-reads the single key stored in `~/.dsh/.credentials.yaml`! |
+| `SKYDIVE_HEADLESS` | `0` on macOS (`1` on Linux) | Set `0` to show the Playwright browser window live |
 | `SKYDIVE_CDP_URL` | *(empty)* | Attach Playwright to an existing Chrome CDP endpoint (`http://127.0.0.1:9222`) |
 | `SKYDIVE_USER_DATA_DIR` | *(empty)* | Persistent Chromium profile directory to retain cookies/logins |
 | `SKYDIVE_BACKGROUND_MODE` | `1` | Prefer Freefall-style `AXPress`/`AXSetValue` without stealing mouse on macOS |

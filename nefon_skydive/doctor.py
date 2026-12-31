@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
-"""Diagnostic CLI (`nefon-skydive-doctor`) verifying macOS permissions, Retina scaling, Playwright, and live Nefon API."""
+"""Diagnostic CLI (`nefon-skydive-doctor`) verifying single ~/.dsh endpoint/key, toggle state, macOS permissions, Playwright, and live API."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import platform
 import shutil
 import sys
 import urllib.request
-from pathlib import Path
 from typing import Any
 
-from .agent_loop import load_nefon_api_key, normalize_base_url
 from .desktop_session import create_default_backend
+from .dsh_config import resolve_connection
+from .dsh_setup import get_skydive_profile_status
 
 
 def _http_get_json(url: str, api_key: str = "", timeout_s: int = 8) -> tuple[bool, Any]:
-    headers = {"User-Agent": "nefon-skydive-doctor/0.2"}
+    headers = {"User-Agent": "nefon-skydive-doctor/0.3"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, headers=headers)
@@ -29,15 +28,23 @@ def _http_get_json(url: str, api_key: str = "", timeout_s: int = 8) -> tuple[boo
         return False, str(e)
 
 
-def run_doctor(base_url: str, check_capture: bool = False) -> dict[str, Any]:
-    base = normalize_base_url(base_url)
-    api_key = load_nefon_api_key()
+def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any]:
+    conn = resolve_connection(base_url_override=base_url)
+    base = conn.base_url
+    api_key = conn.api_key
+    profiles = get_skydive_profile_status()
+
     report: dict[str, Any] = {
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python": sys.version.split()[0],
-        "nefon_base_url": base,
+        "endpoint": base,
+        "endpoint_source": conn.url_source,
         "api_key_configured": bool(api_key),
+        "api_key_source": conn.key_source,
+        "api_key_ref": conn.api_key_env,
+        "models_s1_s2": [conn.s1_model, conn.s2_model],
         "dsh_path": shutil.which("dsh") or "",
+        "dsh_profiles": profiles,
         "desktop": {},
         "playwright": {},
         "nefon_server": {},
@@ -73,10 +80,10 @@ def run_doctor(base_url: str, check_capture: bool = False) -> dict[str, Any]:
     except Exception as e:
         report["playwright"] = {"installed": False, "error": str(e)}
 
-    # 3. Live Nefon server connectivity
+    # 3. Live Nefon server connectivity (using the SINGLE resolved endpoint & key!)
     ok_h, health = _http_get_json(f"{base}/health", api_key=api_key)
     ok_m, models = _http_get_json(f"{base}/v1/models", api_key=api_key)
-    srv: dict[str, Any] = {"health_ok": ok_h}
+    srv: dict[str, Any] = {"health_ok": ok_h, "auth_ok": ok_m}
     if ok_h and isinstance(health, dict):
         srv["status"] = health.get("status")
         srv["engine"] = health.get("engine")
@@ -94,8 +101,8 @@ def run_doctor(base_url: str, check_capture: bool = False) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Diagnose nefon-skydive setup (macOS permissions, Playwright, Nefon API)")
-    ap.add_argument("--base-url", default=os.environ.get("NEFON_BASE_URL", "http://127.0.0.1:8080"))
+    ap = argparse.ArgumentParser(description="Diagnose nefon-skydive setup (single ~/.dsh endpoint/key, toggle state, macOS permissions, Playwright, Nefon API)")
+    ap.add_argument("--base-url", default="", help="Optional base URL override (auto-reads from ~/.dsh by default)")
     ap.add_argument("--capture-test", action="store_true", help="Attempt a live macOS screencapture test")
     ap.add_argument("--json", action="store_true", help="Output raw JSON")
     args = ap.parse_args(argv)
@@ -103,12 +110,17 @@ def main(argv: list[str] | None = None) -> int:
     rep = run_doctor(args.base_url, check_capture=args.capture_test)
     if args.json:
         print(json.dumps(rep, indent=2, ensure_ascii=False))
-        return 0 if rep["nefon_server"].get("health_ok") else 1
+        return 0 if rep["nefon_server"].get("health_ok") and rep["nefon_server"].get("auth_ok") else 1
 
     print(f"=== nefon-skydive doctor ({rep['os']}, Python {rep['python']}) ===")
-    print(f"  dsh CLI          : {rep['dsh_path'] or 'NOT FOUND (install: npm i -g @deepseek-ai/dsh)'}")
-    print(f"  NEFON_BASE_URL   : {rep['nefon_base_url']}")
-    print(f"  NEFON_API_KEY    : {'configured' if rep['api_key_configured'] else 'NOT SET (ok only if local keyless)'}")
+    print(f"  dsh CLI          : {rep['dsh_path'] or 'NOT FOUND (install: npm install -g --prefix ~/.local @deepseek-ai/dsh@latest)'}")
+    print(f"  Single Endpoint  : {rep['endpoint']}  [{rep['endpoint_source']}]")
+    print(f"  Single API Key   : {'configured' if rep['api_key_configured'] else 'NOT SET'}  [{rep['api_key_source']}]")
+    print(f"  Models (S1 / S2) : {rep['models_s1_s2'][0]} / {rep['models_s1_s2'][1]}")
+
+    for pname, info in (rep.get("dsh_profiles") or {}).items():
+        st = "ON" if info["enabled"] is True else ("OFF" if info["enabled"] is False else "NOT ATTACHED")
+        print(f"  dsh `{pname}`       : skydive={st} ({info['mode']})")
 
     srv = rep["nefon_server"]
     if srv.get("health_ok"):
@@ -119,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Nefon /health    : FAIL ({srv.get('health_error')})")
 
     if srv.get("models"):
-        print(f"  Nefon /v1/models : {', '.join(srv['models'][:6])}")
+        print(f"  Nefon /v1/models : OK ({', '.join(srv['models'][:6])})")
     elif srv.get("models_error"):
         print(f"  Nefon /v1/models : FAIL ({srv.get('models_error')})")
 
@@ -140,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     for w in perm.get("warnings") or []:
         print(f"  [!] {w}")
 
-    return 0 if srv.get("health_ok") else 1
+    return 0 if srv.get("health_ok") and srv.get("auth_ok") else 1
 
 
 if __name__ == "__main__":

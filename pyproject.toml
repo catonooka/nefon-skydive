@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nefon-skydive"
-version = "0.2.3"
-description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) MCP plugin powered by Nefon DeepSeek-V4.1-Flash"
+version = "0.3.0"
+description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) MCP plugin — single endpoint, single key, 1-click UI toggle"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -17,6 +17,7 @@ dependencies = [
   "numpy>=1.24",
   "pillow>=10.0",
   "playwright>=1.45",
+  "pyyaml>=6.0",
   "pyobjc-framework-Quartz>=10.0; sys_platform == 'darwin'",
   "pyobjc-framework-Cocoa>=10.0; sys_platform == 'darwin'",
   "pyobjc-framework-ApplicationServices>=10.0; sys_platform == 'darwin'",
@@ -25,6 +26,8 @@ dependencies = [
 [project.scripts]
 nefon-skydive = "nefon_skydive.cli:main"
 nefon-skydive-mcp = "nefon_skydive.mcp_server:main"
+nefon-skydive-setup = "nefon_skydive.dsh_setup:setup_main"
+nefon-skydive-toggle = "nefon_skydive.dsh_setup:toggle_main"
 nefon-skydive-doctor = "nefon_skydive.doctor:main"
 
 [project.urls]

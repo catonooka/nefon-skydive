@@ -18,6 +18,13 @@ from bench.adversarial_site import AdversarialServer, get_state, reset_state
 from nefon_skydive.agent_loop import normalize_base_url
 from nefon_skydive.browser_session import SkydiveBrowserSession
 from nefon_skydive.desktop_session import DesktopBackend, DesktopElement, SkydiveDesktopSession
+from nefon_skydive.dsh_config import resolve_connection
+from nefon_skydive.dsh_setup import (
+    configure_profile,
+    get_skydive_profile_status,
+    set_skydive_enabled,
+    write_dsh_credential,
+)
 from nefon_skydive.mcp_server import SkydiveMcpServer
 
 
@@ -275,7 +282,7 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "nefon-skydive"
-        assert r1["result"]["serverInfo"]["version"] == "0.2.0"
+        assert r1["result"]["serverInfo"]["version"] == "0.3.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -297,7 +304,53 @@ def test_mcp_protocol() -> None:
         srv.stop()
 
 
+def test_single_endpoint_and_toggle() -> None:
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        dsh_home = Path(td) / ".dsh"
+        # Seed an existing custom MCP server in `web` to prove non-destructive merge!
+        (dsh_home / "profiles" / "web").mkdir(parents=True)
+        (dsh_home / "profiles" / "web" / "cordis.patch.yml").write_text(
+            "- id: mcp-manager\n  config:\n    servers:\n      other-mcp:\n        transport: stdio\n        command: echo\n        enabled: true\n",
+            encoding="utf-8",
+        )
+        write_dsh_credential("test-single-key-123", key_name="DEEPSEEK_API_KEY", dsh_home=dsh_home)
+        configure_profile("web", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon/v1", enabled=True)
+        configure_profile("headless", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon", enabled=True)
+
+        # Verify single endpoint + single key auto-discovery from ~/.dsh (with no env vars!)
+        import os
+        old_env = {k: os.environ.pop(k, None) for k in ("DEEPSEEK_BASE_URL", "NEFON_BASE_URL", "DEEPSEEK_API_KEY", "NEFON_API_KEY", "OPENAI_API_KEY")}
+        try:
+            conn = resolve_connection(profile="web", dsh_home=dsh_home)
+            assert conn.base_url == "https://sv41.example.com/nefon", conn
+            assert conn.api_key == "test-single-key-123", conn
+            assert conn.api_key_env == "DEEPSEEK_API_KEY", conn
+            assert conn.s1_model == "deepseek-v4.1-flash-cua" and conn.s2_model == "deepseek-v4.1-flash", conn
+        finally:
+            for k, v in old_env.items():
+                if v is not None:
+                    os.environ[k] = v
+
+        # Verify non-destructive merge preserved `other-mcp` AND mounted native `mcp-server-skydive`!
+        web_txt = (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8")
+        assert "other-mcp:" in web_txt and "mcp-server-skydive" in web_txt
+        assert "NEFON_API_KEY" not in web_txt and "NEFON_BASE_URL" not in web_txt
+
+        # Verify toggle OFF -> ON cleanly across both `web` (mcp-manager) and `headless` (mcp-client)!
+        st0 = get_skydive_profile_status(dsh_home=dsh_home)
+        assert st0["web"]["enabled"] is True and st0["headless"]["enabled"] is True, st0
+        set_skydive_enabled(False, dsh_home=dsh_home)
+        st1 = get_skydive_profile_status(dsh_home=dsh_home)
+        assert st1["web"]["enabled"] is False and st1["headless"]["enabled"] is False, st1
+        set_skydive_enabled(True, dsh_home=dsh_home)
+        st2 = get_skydive_profile_status(dsh_home=dsh_home)
+        assert st2["web"]["enabled"] is True and st2["headless"]["enabled"] is True, st2
+        print("[OK] Single endpoint + single DEEPSEEK_API_KEY auto-discovery + non-destructive merge + live ON/OFF toggle verified")
+
+
 if __name__ == "__main__":
+    test_single_endpoint_and_toggle()
     test_desktop_engine()
     test_dom_engine()
     test_mcp_protocol()

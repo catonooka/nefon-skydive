@@ -21,7 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--app", default="", help="Optional macOS app name to open/focus in --desktop mode (e.g. 'Safari', 'Notes', 'Finder')")
     ap.add_argument("--url", default="", help="Starting URL (required for Web mode)")
     ap.add_argument("--goal", required=True, help="Natural-language task goal")
-    ap.add_argument("--base-url", default=os.environ.get("NEFON_BASE_URL", "http://127.0.0.1:8080"), help="Nefon OpenAI API base URL")
+    ap.add_argument("--base-url", default="", help="Optional API base URL override (auto-reads from ~/.dsh by default)")
     ap.add_argument("--max-steps", type=int, default=14, help="Max agent steps")
     ap.add_argument("--artifacts", default="", help="Optional directory to save step screenshots")
     ap.add_argument("--headed", action="store_true", help="Show visible Playwright browser window in Web mode")

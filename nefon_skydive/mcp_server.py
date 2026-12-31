@@ -33,7 +33,7 @@ from nefon_skydive.desktop_agent import SkydiveDesktopAgent
 from nefon_skydive.desktop_session import DesktopBackend, DesktopObservation, SkydiveDesktopSession
 
 
-SERVER_INFO = {"name": "nefon-skydive", "version": "0.2.0"}
+SERVER_INFO = {"name": "nefon-skydive", "version": "0.3.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
@@ -322,10 +322,8 @@ class SkydiveMcpServer:
                 return self._desktop_blocks(obs, prefix=prefix), is_blocked
 
             if name == "desktop_run_task":
-                cfg = AgentConfig(
-                    base_url=os.environ.get("NEFON_BASE_URL", "http://127.0.0.1:8080"),
-                    max_steps=int(args.get("max_steps") or 14),
-                )
+                # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
+                cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
                 agent = SkydiveDesktopAgent(self.desktop, cfg)
                 res = agent.run(
                     goal=str(args["goal"]),
@@ -405,10 +403,8 @@ class SkydiveMcpServer:
                 return [{"type": "text", "text": f"URL: {obs.url}\nTitle: {obs.title}\n\n{str(full_txt)[:cap]}"}], False
 
             if name == "run_task":
-                cfg = AgentConfig(
-                    base_url=os.environ.get("NEFON_BASE_URL", "http://127.0.0.1:8080"),
-                    max_steps=int(args.get("max_steps") or 14),
-                )
+                # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
+                cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
                 agent = SkydiveAgent(self.session, cfg)
                 res = agent.run(str(args["url"]), str(args["goal"]))
                 blocks = [

@@ -20,44 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from .browser_session import Observation, SkydiveBrowserSession
-
-
-def normalize_base_url(url: str) -> str:
-    u = (url or "http://127.0.0.1:8080").strip().rstrip("/")
-    if u.endswith("/v1"):
-        u = u[:-3].rstrip("/")
-    return u
+from .dsh_config import normalize_base_url, resolve_connection
 
 
 def load_nefon_api_key() -> str:
-    for env_name in ("NEFON_API_KEY", "OPENAI_API_KEY"):
-        val = os.environ.get(env_name, "").strip()
-        if val:
-            return val
-    # Optional local env file (~/.nefon-skydive/env)
-    local_env = Path.home() / ".nefon-skydive" / "env"
-    if local_env.exists():
-        for el in local_env.read_text(encoding="utf-8", errors="ignore").splitlines():
-            s = el.strip()
-            if s.startswith("export "):
-                s = s[7:].strip()
-            if s.startswith("NEFON_API_KEY="):
-                return s.split("=", 1)[1].strip().strip('"').strip("'")
-    # Optional Linux systemd user service fallback (for local nefon-dsv41 deployments)
-    svc_path = Path.home() / ".config/systemd/user/nefon-dsv41.service"
-    if svc_path.exists():
-        txt = svc_path.read_text(encoding="utf-8", errors="ignore")
-        for line in txt.splitlines():
-            if line.startswith("EnvironmentFile="):
-                ef = Path(line.split("=", 1)[1].lstrip("-").strip())
-                if ef.exists():
-                    for el in ef.read_text(encoding="utf-8", errors="ignore").splitlines():
-                        if el.startswith("NEFON_API_KEY="):
-                            return el.split("=", 1)[1].strip().strip('"').strip("'")
-        m = re.search(r"--api-key[= ]([^ \n]+)", txt)
-        if m:
-            return m.group(1)
-    return ""
+    return resolve_connection().api_key
 
 
 ACTION_SCHEMA: dict[str, Any] = {
@@ -148,10 +115,10 @@ VALIDATOR_SCHEMA: dict[str, Any] = {
 
 @dataclass
 class AgentConfig:
-    base_url: str = field(default_factory=lambda: os.environ.get("NEFON_BASE_URL", "http://127.0.0.1:8080"))
+    base_url: str = ""
     api_key: str = ""
-    s1_model: str = field(default_factory=lambda: os.environ.get("SKYDIVE_S1_MODEL", "deepseek-v4.1-flash-cua"))
-    s2_model: str = field(default_factory=lambda: os.environ.get("SKYDIVE_S2_MODEL", "deepseek-v4.1-flash"))
+    s1_model: str = ""
+    s2_model: str = ""
     s1_detail: str = "low"
     s2_detail: str = "high"
     max_steps: int = 14
@@ -238,9 +205,16 @@ class SkydiveAgent:
     def __init__(self, session: SkydiveBrowserSession, cfg: AgentConfig | None = None):
         self.session = session
         self.cfg = cfg or AgentConfig()
-        self.cfg.base_url = normalize_base_url(self.cfg.base_url)
-        if not self.cfg.api_key:
-            self.cfg.api_key = load_nefon_api_key()
+        conn = resolve_connection(
+            base_url_override=self.cfg.base_url,
+            api_key_override=self.cfg.api_key,
+        )
+        self.cfg.base_url = conn.base_url
+        self.cfg.api_key = conn.api_key
+        if not self.cfg.s1_model:
+            self.cfg.s1_model = conn.s1_model
+        if not self.cfg.s2_model:
+            self.cfg.s2_model = conn.s2_model
 
     def _call_llm(
         self,
