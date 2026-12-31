@@ -132,8 +132,18 @@ def _sw_scene_summary():
         elif obj.type == "ARMATURE" and obj.data:
             item["bones"] = [b.name for b in obj.data.bones]
             if obj.animation_data and obj.animation_data.action:
-                item["action"] = obj.animation_data.action.name
-                item["fcurves"] = len(obj.animation_data.action.fcurves)
+                act = obj.animation_data.action
+                item["action"] = act.name
+                # Blender 4.x (`act.fcurves`) AND Blender 5.x Layered Actions (`layers -> strips -> channelbags`)
+                fc_cnt = 0
+                if hasattr(act, "fcurves"):
+                    fc_cnt = len(act.fcurves)
+                elif hasattr(act, "layers"):
+                    for _lyr in act.layers:
+                        for _st in getattr(_lyr, "strips", []):
+                            for _cb in getattr(_st, "channelbags", []):
+                                fc_cnt += len(getattr(_cb, "fcurves", []))
+                item["fcurves"] = fc_cnt
         objs.append(item)
     bbox = None
     if all_min[0] < 1e8:

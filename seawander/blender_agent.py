@@ -35,9 +35,21 @@ BLENDER_42_TECHNICAL_GUIDE = """
 MANDATORY BLENDER 4.2+ CYCLES CPU TECHNICAL RULES (NEVER VIOLATE THESE):
 1. Start EVERY full build script with a clean scene reset:
    `bpy.ops.wm.read_factory_settings(use_empty=True)`
-2. NEVER use deprecated Blender 3.x APIs:
+2. NEVER use deprecated Blender 3.x / 4.x APIs (MUST run cleanly on BOTH Blender 4.2 AND Blender 5.2+ LTS!):
    - NO `mesh.use_auto_smooth = True` (removed in Blender 4.1+ — simply use `bpy.ops.object.shade_smooth()` or set `poly.use_smooth = True` on faces!).
    - NO `ShaderNodeShaderToRGB` (EEVEE-only — renders broken in Cycles!).
+   - **CRITICAL BLENDER 5.0/5.2+ LAYERED ACTIONS RULE:** `action.fcurves` WAS REMOVED in Blender 5.x! NEVER write `for fc in action.fcurves:` directly! Instead, `keyframe_insert(...)` already defaults to smooth Bezier interpolation; if you want to iterate fcurves safely across Blender 4.x & 5.x, ALWAYS use a safe helper:
+     ```python
+     def iter_action_fcurves(act):
+         if act is None: return []
+         if hasattr(act, "fcurves"): return list(act.fcurves)
+         out = []
+         for lyr in getattr(act, "layers", []):
+             for st in getattr(lyr, "strips", []):
+                 for cb in getattr(st, "channelbags", []):
+                     out.extend(getattr(cb, "fcurves", []))
+         return out
+     ```
    - In `Principled BSDF`, use `bsdf.inputs["Base Color"]`, `bsdf.inputs["Roughness"]`, `bsdf.inputs["Specular IOR Level"]`, `bsdf.inputs["Emission Color"]`, `bsdf.inputs["Emission Strength"]`.
 3. HOW TO BUILD GORGEOUS CYCLES ANIME TOON SHADING (100% Cycles-native!):
    - Create a helper `make_anime_toon_mat(name, base_rgb, shadow_rgb=None, rim_strength=0.18, emit_mix=0.45)`:
@@ -55,19 +67,18 @@ MANDATORY BLENDER 4.2+ CYCLES CPU TECHNICAL RULES (NEVER VIOLATE THESE):
        - Append `Mat_Anime_Outline` as material slot 1 (after slot 0 base mat), add `SOLIDIFY` modifier with `thickness = thickness` (POSITIVE!), `offset = 1.0`, `use_flip_normals = True`, `material_offset = 1`, `use_rim = False`.
        - Also set `mat.use_backface_culling = True` for Blender GUI viewport cleanliness!
    - **BRIGHT VIBRANT ANIME CEL-SHADING RULE:**
-     * In `make_anime_toon_mat`, mix `Principled BSDF` (`Roughness=0.85, Specular IOR Level=0.10`) with `Emission` (`Strength=0.82`) at `Mix Fac = 0.72` (emission-dominant anime cel-shading so white shirts render crisp snow-white `(0.97, 0.98, 1.0)`, skin renders bright warm anime peach `(1.0, 0.88, 0.81)`, and ocean-teal hair glows vibrant aqua — NEVER dim gray!).
+     * In `make_anime_toon_mat`, mix `Principled BSDF` (`Roughness=0.85, Specular IOR Level=0.10`) with `Emission` (`Strength=0.82`) at `Mix Fac = 0.72` (emission-dominant anime cel-shading so white garments render crisp snow-white `(0.97, 0.98, 1.0)`, skin renders bright warm anime peach `(1.0, 0.88, 0.81)`, and hair/outfit colors match the exact Target Anime Reference palette — NEVER dim gray or unintended color tint!).
 4. CHARACTER COORDINATE SYSTEM & GROUNDING (CRITICAL!):
    - Character stands upright along `+Z`, facing **`-Y`** (Front camera looks from `-Y` toward `+Y`!), symmetric across `X = 0` (`+X` = character's left, `-X` = character's right).
    - Bottom of boots MUST rest cleanly on `Z = 0.0`! Total chibi-anime height ~ `1.60` meters (`Z = 0.0` to `Z = 1.62`).
-   - Proportions for authentic cute chibi-anime (Nendoroid / VTuber style ~1:3.5 ratio):
-     * Head: large sculpted rounded anime head (NOT a bare sphere! Shape chin gently narrower & lower face slightly tapered with bmesh/lattice/vertex sculpt, smooth cheeks, tiny cute nose bump, ears tucked neatly at sides of head!). Center around `Z ~ 1.18`, radius `~0.28..0.31`.
+   - Proportions for authentic stylized anime characters (match the Target Anime Reference image's exact head-to-body ratio, typically ~1:4.0 to 1:5.0 for full-body anime, or ~1:3.5 for chibi, total height ~1.60m, `Z = 0.0` to `Z = 1.60`):
+     * Head: sculpted rounded anime head (NOT a bare sphere! Taper the lower jaw/chin gently, smooth cheeks, tiny cute nose bump, ears tucked neatly at sides of head).
      * Eyes: LARGE expressive multi-layered anime eyes sculpted flush to the curved front face (`-Y` surface, slightly curved/tilted to hug the cheek so they NEVER float or clip!):
-       - Dark curved upper eyelash arch + subtle lower lash, white sclera curved backing, deep-navy-to-cyan gradient iris disc, dark pupil, bright cyan lower iris glow crescent, and 2 crisp white catchlight dots!
-       - Cute curved smile line + soft rosy cheek blush ovals right below the eyes + expressive arched eyebrows!
-     * Hair: RICH multi-strand sculpted hair — NEVER a single bald helmet!
-       - Base hair cap hugging upper/back skull + **5–7 sculpted tapered curved front bangs** (`CURVE` with `bevel_depth` + `taper` or sculpted subdivided ribbons!) framing the forehead & temples + side face-framing locks + **two voluminous, bouncy tapered twin-tails** sweeping smoothly from twin hair-ties/golden star clips on the left/right sides of the head down past the shoulders + a curved **ahoge** strand on top!
-     * Outfit: Clean, non-clipping layered garments matching the reference image:
-       - Neck smoothly connecting head to torso, maritime sailor collar with white trim stripe, short jacket/bodice, **sculpted 3D coral-red chest ribbon bow** (center knot + 2 puffed loops + 2 angled ribbon tails), sleeves with cuffs in clean relaxed A-pose (~28–32° out from body), cute rounded hands/thumbs, **flared pleated mini-skirt** (sculpted radial pleats + thin white hem stripe!), legs with white knee-high socks, and **cute ankle boots** with sole, cuff, and tiny golden buckle!
+       - Dark curved upper eyelash arch + subtle lower lash, white sclera curved backing, gradient iris matching the reference eye color, dark pupil, lower iris glow crescent, and crisp white catchlight dots!
+       - Cute curved smile line + subtle cheek blush + expressive arched eyebrows!
+     * Hair & Headgear: Faithfully reproduce the EXACT hairstyle, hair color, and hair ornaments shown in the Target Anime Reference image (do NOT invent twin-tails, ahoge, or star clips unless the reference actually has them!):
+       - Base hair cap hugging upper/back skull + sculpted tapered curved front bangs ending ABOVE the eyes so eyes stay 100% visible + layered side/back strands + every hairpin/crown/ribbon/tassel clearly visible in Front view!
+     * Outfit, Footwear & Held Props: Faithfully reproduce the EXACT silhouette, garment panels, trim lines, sleeves, skirt/pants, boots (resting cleanly at `Z = 0.0`), and any held weapon/staff in the EXACT pose, tilt angle, and proportions shown in the Target Anime Reference (keep held staves/weapons within the reference's vertical height `Z ≈ 0.15..1.55`, NEVER sticking way above the head and shrinking the camera framing!).
 5. FULL ARMATURE RIG + CLEAN ANIMATION (`frame_start = 1`, `frame_end = 96`, `fps = 24`):
    - Create an Armature `Rig_SeaWander` with cleanly placed bones:
      * `Root` (0,0,0 -> 0,0,0.35), `Spine` -> `Chest` -> `Neck` -> `Head`
@@ -358,12 +369,13 @@ class SeaWanderBlenderAgent:
                             "text": (
                                 f"GOAL: {goal}\n\n"
                                 f"CHARACTER BLUEPRINT:\n{blueprint}\n\n"
-                                "Write the COMPLETE Blender 4.2 `bpy` script to build this anime character with high visual craftsmanship:\n"
-                                "- Sculpted rounded anime head with tapered chin, smooth cheeks, cute ears, nose bump, large multi-layer expressive anime eyes + eyelashes + catchlights + blush + cheerful smile + eyebrows.\n"
-                                "- Rich sculpted multi-strand hair (hair cap, 6+ tapered curved bangs ending ABOVE the eyes so eyes stay 100% open & visible, side face-framing locks, voluminous wavy curved twin-tails with golden 5-point star hairclips visible at front temples, cute ahoge on top).\n"
-                                "- Crisp layered maritime outfit matching the reference image's EXACT colors (V-shaped navy sailor collar + white stripes, snow-white sailor jacket + cuffs, 3D sculpted coral-red ribbon bow with loops & tails, flared pleated navy mini-skirt with white hem stripe, white knee-high socks, navy ankle boots with gold buckles resting cleanly at Z=0.0).\n"
+                                "Write the COMPLETE Blender 4.2/5.2 `bpy` script to build THIS EXACT anime character from the reference image with high visual craftsmanship:\n"
+                                "- Faithfully match the reference image's EXACT silhouette, hairstyle, hair accessories, outfit layers, color palette, footwear, and held props/weapons (do NOT invent unrelated outfits!).\n"
+                                "- Sculpted rounded anime head with tapered chin, smooth cheeks, cute ears, nose bump, large multi-layer expressive anime eyes + eyelashes + catchlights + soft blush + gentle smile + eyebrows.\n"
+                                "- Rich sculpted multi-strand hair matching the reference image (hair cap, tapered curved bangs ending ABOVE the eyes so eyes stay 100% open & visible, side face-framing locks, back hair volume, and ALL hair accessories/ornaments clearly visible from Front view).\n"
+                                "- Crisp layered outfit & footwear matching the reference image's EXACT colors, trims, sleeves, skirt pleats, boots (resting cleanly at Z=0.0), and any held prop/staff accurately positioned in her hand.\n"
                                 "- Cycles-native bright vibrant anime cel-shading + crisp zero-shadow inverted-hull dark ink outlines.\n"
-                                "- Clean `Rig_SeaWander` Armature with bone-parented parts (ZERO stretched/detached geometry!) and smooth 96-frame (24fps) cyclic animation: breathing idle + cheerful right-arm wave (frames 12..68) + playful head tilt + natural double eye blink + secondary twin-tail & ahoge bounce!\n"
+                                "- Clean `Rig_SeaWander` Armature with bone-parented parts (ZERO stretched/detached geometry!) and smooth 96-frame (24fps) cyclic animation: breathing idle + expressive arm wave/staff flourish + playful head tilt + natural double eye blink + secondary hair bounce! Remember Blender 5.2+ removed `action.fcurves` (use `iter_action_fcurves`).\n"
                                 "Output ONLY the ```python ... ``` script."
                             ),
                         },
@@ -437,7 +449,7 @@ class SeaWanderBlenderAgent:
                         "- If BlenderGym Silhouette IoU < 0.72 -> score MUST be <= 5.5 and verdict MUST be 'refine'.\n"
                         "- If bangs cover/overlap the eyes so irises & catchlights are NOT clearly visible -> score MUST be <= 4.5.\n"
                         "- If outfit colors are washed out or neon-shifted (Color Delta-E > 24) -> score MUST be <= 5.5.\n"
-                        "- If golden star hairclips or ahoge are hidden/missing in Front view -> list explicitly as defects.\n"
+                        "- If key hair ornaments, headgear, outfit panels, footwear, or held props from TARGET ANIME REF are missing/wrong or oversized in Front view -> list explicitly as defects.\n"
                         "Inspect ALL 4 angles (Front, 3/4 Hero, Side, Back) honestly and return ONLY valid JSON:\n"
                         '{"score": number_1_to_10, "verdict": "pass"|"refine", "strengths": [string], "defects": [string], "concrete_fixes": [string]}'
                     ),
@@ -600,6 +612,14 @@ class SeaWanderBlenderAgent:
             res = self.session.exec_script(cur, reset_scene=True, reference_image=ref_path, prefer_live_bridge=False)
             if res.ok:
                 log(f"  Blender exec OK ({res.wall_s}s): {res.summary.get('object_count')} objs, {res.summary.get('total_verts')} verts, {res.summary.get('total_faces')} faces")
+                # Also push the updated scene LIVE into the open Blender GUI window if bridge is running!
+                try:
+                    self.session._call_bridge(
+                        {"action": "open_and_frame", "blend_path": str(self.session.blend_path), "shading": "MATERIAL"},
+                        timeout_s=30.0,
+                    )
+                except Exception:
+                    pass
                 return res
             log(f"  [Repair {attempt + 1}/{max_repairs}] Blender script error: {res.error[:200]}")
             if attempt >= max_repairs:

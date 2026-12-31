@@ -81,6 +81,38 @@ def _handle_command(cmd: dict[str, Any]) -> dict[str, Any]:
             return {"ok": True, "version": bpy.app.version_string}
         if action == "summary":
             return {"ok": True, "summary": _collect_scene_summary()}
+        if action == "gui_screenshot":
+            out_path = str(cmd.get("path") or "/tmp/seawander_blender_gui.png")
+            win = bpy.context.window_manager.windows[0]
+            with bpy.context.temp_override(window=win, screen=win.screen):
+                bpy.ops.screen.screenshot(filepath=out_path)
+            return {"ok": True, "path": out_path, "width": win.width, "height": win.height}
+        if action == "open_and_frame":
+            blend_path = str(cmd.get("blend_path") or "")
+            shading = str(cmd.get("shading") or "MATERIAL").upper()
+            if blend_path and os.path.exists(blend_path):
+                bpy.ops.wm.open_mainfile(filepath=blend_path, load_ui=False)
+            # Re-register timer cleanly just in case open_mainfile cleared non-persistent hooks
+            if not bpy.app.timers.is_registered(_pump_queue):
+                bpy.app.timers.register(_pump_queue, first_interval=0.05, persistent=True)
+            win = bpy.context.window_manager.windows[0]
+            for area in win.screen.areas:
+                if area.type == "VIEW_3D":
+                    for sp in area.spaces:
+                        if sp.type == "VIEW_3D":
+                            sp.shading.type = shading
+                            sp.overlay.show_floor = True
+                    reg = next((r for r in area.regions if r.type == "WINDOW"), None)
+                    if reg is not None:
+                        with bpy.context.temp_override(window=win, area=area, region=reg):
+                            try:
+                                bpy.ops.object.select_all(action="SELECT")
+                                bpy.ops.view3d.view_selected(use_all_regions=False)
+                                bpy.ops.object.select_all(action="DESELECT")
+                            except Exception:
+                                pass
+                    area.tag_redraw()
+            return {"ok": True, "summary": _collect_scene_summary()}
         if action == "exec":
             code = str(cmd.get("code", ""))
             ns: dict[str, Any] = {"bpy": bpy, "__name__": "__main__"}
@@ -88,6 +120,9 @@ def _handle_command(cmd: dict[str, Any]) -> dict[str, Any]:
             save_path = cmd.get("save_blend")
             if save_path:
                 bpy.ops.wm.save_as_mainfile(filepath=str(save_path))
+            for win in bpy.context.window_manager.windows:
+                for area in win.screen.areas:
+                    area.tag_redraw()
             return {"ok": True, "summary": _collect_scene_summary()}
         return {"ok": False, "error": f"Unknown action: {action}"}
     except Exception as e:
