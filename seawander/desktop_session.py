@@ -740,6 +740,63 @@ class MacOSDesktopBackend(DesktopBackend):
             el.id = idx
         return elements, dialogs
 
+    def harvest_reading_blocks(
+        self,
+        target_app: str | None = None,
+        max_blocks: int = 40,
+        timeout_s: float = 0.65,
+    ) -> list[str]:
+        """v1.2 AX Content Harvester: extracts readable post/article blocks (Chrome / X.app / Safari / Notes)
+        directly from macOS Accessibility Tree for server-side O(1) EpisodicReadingNotebook deduplication."""
+        if not self._has_ax():
+            return []
+        AS = self._m["AS"]
+        if not AS.AXIsProcessTrusted():
+            return []
+        _, _, pid = self._find_app_pid(target_app)
+        if pid <= 0:
+            return []
+        app_el = AS.AXUIElementCreateApplication(pid)
+        win = self._ax_attr(app_el, "AXFocusedWindow") or self._ax_attr(app_el, "AXMainWindow")
+        if win is None:
+            return []
+
+        deadline = time.perf_counter() + timeout_s
+        queue: list[tuple[Any, int]] = [(win, 0)]
+        blocks: list[str] = []
+        seen: set[str] = set()
+        # Group adjacent AXStaticText siblings inside the same AXGroup/AXList/AXArticle container
+        visited = 0
+        while queue and visited < 1800 and len(blocks) < max_blocks and time.perf_counter() < deadline:
+            node, depth = queue.pop(0)
+            visited += 1
+            role = str(self._ax_attr(node, "AXRole") or "")
+            subrole = str(self._ax_attr(node, "AXSubrole") or "")
+            if role in ("AXMenuBar", "AXToolbar", "AXTabGroup"):
+                continue
+
+            # If this is an article/group container inside a web page, try aggregating its descendant static text!
+            if role == "AXGroup" and subrole in ("AXLandmarkMain", "AXDocumentArticle", "AXArticle", "") and depth >= 3:
+                desc = _strip_bidi(str(self._ax_attr(node, "AXDescription") or self._ax_attr(node, "AXTitle") or ""))
+                if len(desc) >= 28 and desc not in seen:
+                    seen.add(desc)
+                    blocks.append(desc[:1400])
+
+            if role in ("AXStaticText", "AXTextArea"):
+                raw = self._ax_attr(node, "AXValue") or self._ax_attr(node, "AXTitle") or self._ax_attr(node, "AXDescription")
+                if raw is not None and not isinstance(raw, (list, dict)):
+                    txt = _strip_bidi(str(raw)).strip()
+                    if len(txt) >= 24 and txt not in seen:
+                        seen.add(txt)
+                        blocks.append(txt[:1400])
+
+            if depth < 16:
+                ch = self._ax_attr(node, "AXChildren")
+                if ch:
+                    for c in list(ch)[:60]:
+                        queue.append((c, depth + 1))
+        return blocks
+
     def ax_press(self, el: DesktopElement) -> tuple[bool, str]:
         if el.ax_ref is None or not self._has_ax():
             return False, "no_ax_ref"

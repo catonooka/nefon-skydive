@@ -93,6 +93,10 @@ class SeaWanderLiveDaemon:
         reflex_min_keep: int = 4,
         reflex_ghost_cold: int = 0,
         reflex_vram_only: int = 0,
+        enable_svb: bool = False,
+        use_live_svb: bool = False,
+        read_only_safe: bool = False,
+        svb_track_provider: Any = None,
     ) -> None:
         self.backend = backend or create_default_backend()
         conn = resolve_connection(base_url_override=base_url, api_key_override=api_key)
@@ -105,6 +109,10 @@ class SeaWanderLiveDaemon:
         self.reflex_min_keep = reflex_min_keep
         self.reflex_ghost_cold = reflex_ghost_cold
         self.reflex_vram_only = reflex_vram_only
+        self.enable_svb = enable_svb
+        self.use_live_svb = use_live_svb
+        self.read_only_safe = read_only_safe
+        self.svb_track_provider = svb_track_provider
 
         self.client = SeaWanderStreamClient(self.base_url, self.api_key)
         self.ring = LiveScreenRingBuffer(self.backend, target_fps=target_fps)
@@ -179,6 +187,12 @@ class SeaWanderLiveDaemon:
         hay = f"{el.label} {el.value}".strip()
         if DESTRUCTIVE_LABEL_RE.search(hay):
             return True, f"Safety Gate blocked destructive button [{el.id}] '{el.label}'"
+        if self.read_only_safe and re.search(
+            r"\b(post|reply|repost|retweet|like|follow|unfollow|bookmark|publish|send|đăng|trả lời|thích|theo dõi)\b",
+            hay,
+            re.IGNORECASE,
+        ):
+            return True, f"Read-Only Safe Mode blocked social write button [{el.id}] '{el.label}'"
         return False, ""
 
     def _execute_mpc_chunk(
@@ -408,6 +422,57 @@ class SeaWanderLiveDaemon:
                     else:
                         results.append({"type": atype, "match": match_s, "ok": False, "timeout": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
 
+                elif atype == "wait_pos":
+                    # v1.2 Spatial AAPT 60Hz Positional Trigger: polls SVB-24 track coords -> fires sub-action in <15ms!
+                    target = str(act.get("target", "")).strip().lower()
+                    axis = str(act.get("axis", "x")).strip().lower()
+                    cmp_op = str(act.get("cmp", ">=")).strip()
+                    val_px = float(act.get("value", 0))
+                    timeout_s = max(0.1, min(10.0, int(act.get("timeout_ms", 2500)) / 1000.0))
+                    sub_act = act.get("then")
+                    deadline = time.perf_counter() + timeout_s
+                    triggered = False
+                    while time.perf_counter() < deadline:
+                        if self.barge_in.abort_event.is_set():
+                            halt_status = "aborted_by_user"
+                            break
+                        tracks = self.svb_track_provider() if callable(self.svb_track_provider) else []
+                        for tr in tracks or []:
+                            tid_s = f"t{tr.get('id', '')}".lower()
+                            col_s = str(tr.get("color", "")).lower()
+                            if target in (tid_s, col_s) or (target and target in col_s):
+                                cur_c = float(tr.get("cx", 0.0) if axis == "x" else tr.get("cy", 0.0))
+                                hit = (
+                                    (cmp_op == ">=" and cur_c >= val_px)
+                                    or (cmp_op == "<=" and cur_c <= val_px)
+                                    or (cmp_op == ">" and cur_c > val_px)
+                                    or (cmp_op == "<" and cur_c < val_px)
+                                    or (cmp_op == "==" and abs(cur_c - val_px) <= 12.0)
+                                )
+                                if hit:
+                                    triggered = True
+                                    break
+                        if triggered:
+                            break
+                        time.sleep(0.015)
+                    if halt_status:
+                        break
+                    if triggered and isinstance(sub_act, dict):
+                        sub_res, sub_halt, sub_ans = self._execute_actions(
+                            [sub_act], logical_size, allow_destructive=allow_destructive
+                        )
+                        results.append({
+                            "type": atype, "target": target, "axis": axis, "cmp": cmp_op, "value": val_px,
+                            "ok": True, "then": sub_res, "ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                        })
+                        if sub_halt:
+                            halt_status = sub_halt
+                            aapt_done_answer = sub_ans
+                            break
+                    else:
+                        results.append({"type": atype, "target": target, "ok": False, "timeout": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
+                        break
+
                 elif atype == "wait":
                     ms = max(20, min(2000, int(act.get("ms", 80))))
                     self.barge_in.abort_event.wait(timeout=ms / 1000.0)
@@ -537,9 +602,12 @@ class SeaWanderLiveDaemon:
                     "reflex_min_keep": self.reflex_min_keep,
                     "reflex_ghost_cold": self.reflex_ghost_cold,
                     "reflex_vram_only": self.reflex_vram_only,
+                    "enable_svb": self.enable_svb,
+                    "use_live_svb": bool(self.use_live_svb and step == 1),
                 }
 
-                resp = self.client.step_frame(hdr, b"" if use_pre_seq >= 0 else send_jpeg)
+                skip_img_upload = (use_pre_seq >= 0) or (self.use_live_svb and step == 1)
+                resp = self.client.step_frame(hdr, b"" if skip_img_upload else send_jpeg)
                 transport = str(resp.get("transport", transport))
                 if resp.get("is_keyframe"):
                     keyframes += 1
