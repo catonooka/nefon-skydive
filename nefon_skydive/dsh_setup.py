@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Non-destructive DeepSeek Harness (`dsh`) configurator & live ON/OFF toggle (`nefon-skydive-setup` / `nefon-skydive-toggle`).
 
-Architecture (Single Endpoint · Single Key · 1-Click UI Toggle):
-  - Uses ONE single DeepSeek API endpoint (`llm-deepseek.config.baseURL`) and ONE single standard key
-    (`DEEPSEEK_API_KEY` stored in `~/.dsh/.credentials.yaml`), shared seamlessly by `dsh` AND `skydive`.
-  - Registers `skydive` inside `mcp-manager.config.servers.skydive` for `web` & `desktop` profiles so
-    users get a native 1-click ON/OFF toggle switch inside the `dsh` Plugins/MCP UI (zero restart!).
-  - Registers `mcp-skydive` under `- insert:` for `headless` profile (which doesn't mount `mcp-manager`).
-  - Non-destructive merge: preserves all other user plugins, MCP servers, and custom settings!
+Clean v0.4.0 Architecture (Dedicated `Nefon` Provider · 2 Clean Models · Hidden Toggleable Skydive):
+  - Registers a dedicated custom provider **`Nefon`** via `@deepseek-ai/dsh-llm-pi-ai` (`providers.nefon`,
+    `api: openai-completions`, `baseURL: <url>/v1`, `apiKeyEnv: NEFON_API_KEY`).
+    Leaves official **DeepSeek API** (`llm-deepseek` / `DEEPSEEK_API_KEY`) 100% untouched — ZERO key collision!
+  - Exposes **EXACTLY 2 models** under `Nefon` (each with native `Off / Low / Medium / High / Max` effort selector):
+      1. `DeepSeek-V4.1-Flash` (`deepseek-v4.1-flash`) — normal mode (with Layer-1 Auto-CoT on `Low`)
+      2. `DeepSeek-V4.1-Flash Unbound` (`deepseek-v4.1-flash-unbound`) — Unbound runtime switch mode
+  - Keeps **Skydive** cleanly hidden in the background as a toggleable Connector (`Plugins -> Connectors -> skydive`
+    with 1-click ON/OFF switch, `Test connection`, `Edit`), auto-reading `Nefon`'s single endpoint + `NEFON_API_KEY`
+    live from `~/.dsh` so it works identically regardless of which model you select in `dsh`.
+  - Clean migration: automatically removes stale v0.2/v0.3 `llm-deepseek` overrides that pointed to Nefon,
+    restoring official `DeepSeek API` to clean defaults while preserving all other user plugins & providers!
 """
 
 from __future__ import annotations
@@ -26,9 +31,9 @@ from .dsh_config import (
     dump_yaml_safe,
     load_yaml_safe,
     normalize_base_url,
-    read_dsh_credentials_refs,
     resolve_connection,
     resolve_dsh_home,
+    to_openai_v1_url,
 )
 
 
@@ -44,47 +49,52 @@ def _default_mcp_command() -> str:
 
 
 def _default_nefon_models() -> list[dict[str, Any]]:
+    """Exactly 2 clean Nefon models with native Off / Low / Medium / High / Max reasoning selector."""
+    efforts = {
+        "off": None,
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "max": "max",
+    }
     return [
         {
             "id": "deepseek-v4.1-flash",
-            "name": "DeepSeek-V4.1-Flash (Nefon TP4)",
+            "name": "DeepSeek-V4.1-Flash",
             "contextWindow": 262144,
             "maxTokens": 32768,
-            "inputModalities": ["text", "image"],
-            "systemPromptUpdate": "in-history",
-            "toolUpdate": "addition-only",
+            "input": ["text", "image"],
+            "reasoningEfforts": dict(efforts),
         },
         {
-            "id": "deepseek-v4.1-flash-cua",
-            "name": "DeepSeek-V4.1-Flash CUA Fast Actor (409ms Vision)",
+            "id": "deepseek-v4.1-flash-unbound",
+            "name": "DeepSeek-V4.1-Flash Unbound",
             "contextWindow": 262144,
-            "maxTokens": 8192,
-            "inputModalities": ["text", "image"],
-            "systemPromptUpdate": "in-history",
-            "toolUpdate": "addition-only",
-        },
-        {
-            "id": "deepseek-v4.1-flash-fast",
-            "name": "DeepSeek-V4.1-Flash Fast (Subagent)",
-            "contextWindow": 262144,
-            "maxTokens": 16384,
-            "inputModalities": ["text", "image"],
-            "systemPromptUpdate": "in-history",
-            "toolUpdate": "addition-only",
-        },
-        {
-            "id": "deepseek-v4.1-flash-instant",
-            "name": "DeepSeek-V4.1-Flash Instant (No-Think)",
-            "contextWindow": 262144,
-            "maxTokens": 8192,
-            "inputModalities": ["text"],
-            "systemPromptUpdate": "in-history",
-            "toolUpdate": "addition-only",
+            "maxTokens": 32768,
+            "input": ["text", "image"],
+            "reasoningEfforts": dict(efforts),
         },
     ]
 
 
-def write_dsh_credential(api_key: str, key_name: str = "DEEPSEEK_API_KEY", dsh_home: Path | None = None) -> Path:
+def _build_nefon_provider_profile(base_url: str, api_key_env: str = "NEFON_API_KEY") -> dict[str, Any]:
+    return {
+        "displayName": "Nefon",
+        "apiKeyEnv": api_key_env,
+        "api": "openai-completions",
+        "baseURL": to_openai_v1_url(base_url),
+        "compat": {
+            "thinkingFormat": "deepseek",
+            "supportsReasoningEffort": True,
+            "supportsDeveloperRole": False,
+            "supportsUsageInStreaming": True,
+            "requiresReasoningContentOnAssistantMessages": True,
+        },
+        "models": _default_nefon_models(),
+    }
+
+
+def write_dsh_credential(api_key: str, key_name: str = "NEFON_API_KEY", dsh_home: Path | None = None) -> Path:
     """Safely upsert `refs.<key_name>` in `~/.dsh/.credentials.yaml` (chmod 600, preserves all other keys)."""
     home = dsh_home or resolve_dsh_home()
     home.mkdir(parents=True, exist_ok=True)
@@ -96,7 +106,6 @@ def write_dsh_credential(api_key: str, key_name: str = "DEEPSEEK_API_KEY", dsh_h
     if isinstance(doc.get("refs"), dict):
         refs = dict(doc["refs"])
     else:
-        # Migrate flat layout cleanly
         for k, v in doc.items():
             if k not in ("version", "records") and isinstance(v, str) and v.strip():
                 refs[k] = v.strip()
@@ -127,8 +136,32 @@ def _upsert_top_entry(entries: list[Any], entry: dict[str, Any]) -> None:
     entries.append(entry)
 
 
+def _cleanup_legacy_nefon_deepseek_override(entries: list[Any]) -> bool:
+    """Remove stale v0.2/v0.3 `llm-deepseek` entries that injected Nefon models into official DeepSeek API.
+
+    Preserves `llm-deepseek` untouched if the user configured it for their own real DeepSeek Cloud endpoint.
+    """
+    removed = False
+    kept: list[Any] = []
+    for item in entries:
+        if isinstance(item, dict) and item.get("id") == "llm-deepseek" and isinstance(item.get("config"), dict):
+            cfg = item["config"]
+            models = cfg.get("models") or []
+            mids = [str(m.get("id") or "") for m in models if isinstance(m, dict)]
+            burl = str(cfg.get("baseURL") or "").lower()
+            is_legacy_nefon = any(mid.startswith("deepseek-v4.1-flash") for mid in mids) or (
+                "/nefon" in burl or "127.0.0.1:8080" in burl or "localhost:8080" in burl
+            )
+            if is_legacy_nefon:
+                removed = True
+                continue
+        kept.append(item)
+    entries[:] = kept
+    return removed
+
+
 def _remove_legacy_skydive_entries(entries: list[Any]) -> None:
-    """Remove legacy `mcp-skydive` / `mcp-server-skydive` / `mcp-manager.servers.skydive` so we keep ONE canonical row."""
+    """Remove duplicate `mcp-skydive` / `mcp-server-skydive` / `mcp-manager.servers.skydive` rows."""
     cleaned: list[Any] = []
     for item in entries:
         if isinstance(item, dict) and isinstance(item.get("insert"), list):
@@ -157,7 +190,7 @@ def _remove_legacy_skydive_entries(entries: list[Any]) -> None:
 
 
 def _build_skydive_env(profile: str, headless: bool, artifact_dir: str) -> dict[str, str]:
-    # Notice: NO duplicate URL or API key here! Skydive reads them live from ~/.dsh!
+    # Zero duplicate URL or API key here — Skydive reads them live from ~/.dsh (Nefon provider + NEFON_API_KEY)!
     env = {
         "DSH_PROFILE": profile,
         "SKYDIVE_HEADLESS": "1" if headless else "0",
@@ -174,7 +207,7 @@ def configure_profile(
     *,
     dsh_home: Path | None = None,
     base_url: str | None = None,
-    api_key_env: str = "DEEPSEEK_API_KEY",
+    api_key_env: str = "NEFON_API_KEY",
     mcp_command: str | None = None,
     enabled: bool = True,
     headless: bool | None = None,
@@ -182,7 +215,7 @@ def configure_profile(
     attach_only: bool = False,
     disable_cloud_account: bool = True,
 ) -> Path:
-    """Non-destructively configure a `dsh` profile for single-endpoint Nefon + toggleable Skydive MCP."""
+    """Non-destructively configure a `dsh` profile with dedicated `Nefon` provider (2 models) + toggleable Skydive."""
     home = dsh_home or resolve_dsh_home()
     pdir = home / "profiles" / profile
     pdir.mkdir(parents=True, exist_ok=True)
@@ -192,7 +225,6 @@ def configure_profile(
     entries: list[Any] = list(existing) if isinstance(existing, list) else []
 
     if pfile.exists() and not any(pdir.glob("cordis.patch.yml.bak.*")):
-        # Keep one clean backup of the pre-skydive file without spamming backups on every toggle
         shutil.copy2(pfile, pdir / f"cordis.patch.yml.bak.{time.strftime('%Y%m%d_%H%M%S')}")
 
     if headless is None:
@@ -200,29 +232,27 @@ def configure_profile(
     cmd = mcp_command or _default_mcp_command()
     art = artifact_dir or str(Path.home() / ".nefon-skydive" / "artifacts")
 
-    # 1. Configure single DeepSeek API endpoint (unless --attach-only keeps existing LLM untouched)
+    # 1. Configure dedicated custom `Nefon` provider under `llm-pi-ai` (never overrides official `DeepSeek API`!)
     if not attach_only and base_url:
-        norm_url = normalize_base_url(base_url)
-        existing_llm = _find_top_entry(entries, "llm-deepseek")
-        llm_cfg = dict(existing_llm.get("config") or {}) if existing_llm else {}
-        llm_cfg["baseURL"] = norm_url
-        llm_cfg["apiKeyEnv"] = api_key_env
-        llm_cfg.setdefault("defaultContextWindow", 262144)
-        llm_cfg.setdefault("maxTokens", 32768)
-        llm_cfg.setdefault("streamIdleTimeoutMs", 300000)
-        llm_cfg.setdefault("reasoningEffort", "low")
-        llm_cfg["models"] = _default_nefon_models()
-        _upsert_top_entry(entries, {"id": "llm-deepseek", "config": llm_cfg})
+        _cleanup_legacy_nefon_deepseek_override(entries)
+
+        existing_piai = _find_top_entry(entries, "llm-pi-ai")
+        piai_cfg = dict(existing_piai.get("config") or {}) if existing_piai else {}
+        providers = dict(piai_cfg.get("providers") or {}) if isinstance(piai_cfg.get("providers"), dict) else {}
+        providers["nefon"] = _build_nefon_provider_profile(base_url, api_key_env=api_key_env)
+        piai_cfg["providers"] = providers
+        _upsert_top_entry(entries, {"id": "llm-pi-ai", "config": piai_cfg})
 
         _upsert_top_entry(entries, {"id": "credentials", "disabled": False})
         if disable_cloud_account:
             _upsert_top_entry(entries, {"id": "llm-deepseek-account", "disabled": True})
+
         _upsert_top_entry(
             entries,
             {
                 "id": "agent-default-model",
                 "config": {
-                    "provider": "deepseek-official",
+                    "provider": "nefon",
                     "model": "deepseek-v4.1-flash",
                     "reasoningEffort": "low",
                 },
@@ -243,16 +273,11 @@ def configure_profile(
                 },
             )
 
-    # 2. Mount toggleable Skydive MCP server using dsh's native `mcp-server-skydive` row format!
-    #    - Works identically across `desktop`, `web`, and `headless`.
-    #    - Recognized natively by `@deepseek-ai/dsh-client-ui-connectors` (Plugins -> Connectors)
-    #      so users get a live 1-click ON/OFF switch, Test connection, and Edit form right in UI!
+    # 2. Mount hidden, cleanly toggleable Skydive MCP Connector (`Plugins -> Connectors -> skydive`)
     skydive_env = _build_skydive_env(profile, headless=headless, artifact_dir=art)
     _remove_legacy_skydive_entries(entries)
 
     if profile != "headless":
-        # Enable the official Connectors UI bundle in package.json (if manifest exists) so the
-        # native 1-click ON/OFF switch for `skydive` appears directly in Plugins -> Connectors!
         pkg_path = pdir / "package.json"
         if pkg_path.exists():
             try:
@@ -264,9 +289,6 @@ def configure_profile(
             except Exception:
                 pass
 
-    # Use `@deepseek-ai/dsh-mcp-manager/server` on `web`/`desktop` so `Plugins -> Connectors` shows a
-    # native 1-click ON/OFF toggle switch, Test connection button, and live editor right in the UI!
-    # (`headless` does not mount `mcp-manager`, so it uses `@deepseek-ai/dsh-mcp-client` directly.)
     plugin_name = "@deepseek-ai/dsh-mcp-client" if profile == "headless" else "@deepseek-ai/dsh-mcp-manager/server"
     entries.append(
         {
@@ -295,7 +317,7 @@ def configure_profile(
 
 
 def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[str, Any]]:
-    """Inspect Skydive enabled/disabled state & endpoint across all existing dsh profiles."""
+    """Inspect Skydive enabled/disabled state & Nefon endpoint across all existing dsh profiles."""
     home = dsh_home or resolve_dsh_home()
     profiles_dir = home / "profiles"
     out: dict[str, dict[str, Any]] = {}
@@ -311,16 +333,29 @@ def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[s
         if not isinstance(entries, list):
             continue
         base_url = ""
-        api_key_env = "DEEPSEEK_API_KEY"
+        api_key_env = "NEFON_API_KEY"
+        provider_id = ""
+        model_count = 0
         skydive_mode = "not_configured"
         skydive_enabled: bool | None = None
 
         for item in entries:
             if not isinstance(item, dict):
                 continue
-            if item.get("id") == "llm-deepseek" and isinstance(item.get("config"), dict):
-                base_url = str(item["config"].get("baseURL") or "")
+            if item.get("id") == "llm-pi-ai" and isinstance(item.get("config"), dict):
+                pmap = item["config"].get("providers") or {}
+                if isinstance(pmap, dict):
+                    nefon_cfg = pmap.get("nefon")
+                    if isinstance(nefon_cfg, dict):
+                        provider_id = "nefon"
+                        base_url = normalize_base_url(str(nefon_cfg.get("baseURL") or ""))
+                        api_key_env = str(nefon_cfg.get("apiKeyEnv") or "NEFON_API_KEY")
+                        model_count = len(nefon_cfg.get("models") or [])
+            elif item.get("id") == "llm-deepseek" and isinstance(item.get("config"), dict) and not provider_id:
+                provider_id = "deepseek-official (legacy)"
+                base_url = normalize_base_url(str(item["config"].get("baseURL") or ""))
                 api_key_env = str(item["config"].get("apiKeyEnv") or "DEEPSEEK_API_KEY")
+                model_count = len(item["config"].get("models") or [])
             elif item.get("id") == "mcp-manager" and isinstance(item.get("config"), dict):
                 servers = item["config"].get("servers") or {}
                 if isinstance(servers, dict) and isinstance(servers.get("skydive"), dict):
@@ -333,8 +368,10 @@ def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[s
                         skydive_enabled = not bool(sub.get("disabled", False))
 
         out[pdir.name] = {
+            "provider": provider_id or "none",
             "base_url": base_url,
             "api_key_env": api_key_env,
+            "model_count": model_count,
             "mode": skydive_mode,
             "enabled": skydive_enabled,
         }
@@ -378,16 +415,17 @@ def set_skydive_enabled(enabled: bool, profiles: list[str] | None = None, dsh_ho
 
 def setup_main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Configure DeepSeek Harness (dsh) with ONE single endpoint/key + toggleable Skydive MCP"
+        description="Configure DeepSeek Harness (dsh) with dedicated Nefon provider (2 clean models) + toggleable Skydive Connector"
     )
-    ap.add_argument("--base-url", default="", help="Single DeepSeek/Nefon API base URL (e.g. https://sv41.dreamingengineer.com/nefon)")
-    ap.add_argument("--api-key", default="", help="Single API key (stored once in ~/.dsh/.credentials.yaml as DEEPSEEK_API_KEY)")
-    ap.add_argument("--api-key-env", default="DEEPSEEK_API_KEY", help="Credential ref name (default: DEEPSEEK_API_KEY)")
+    ap.add_argument("--base-url", default="", help="Nefon server URL (e.g. https://nefon.example.com)")
+    ap.add_argument("--api-key", default="", help="Nefon API key (stored once in ~/.dsh/.credentials.yaml as NEFON_API_KEY)")
+    ap.add_argument("--api-key-env", default="NEFON_API_KEY", help="Credential ref name (default: NEFON_API_KEY)")
     ap.add_argument("--profiles", default="web,headless", help="Comma-separated dsh profiles to configure (auto-includes desktop if present)")
     ap.add_argument("--mcp-command", default="", help="Path to nefon-skydive-mcp executable")
     ap.add_argument("--headless", action="store_true", help="Run Playwright browser headless")
     ap.add_argument("--headed", action="store_true", help="Run Playwright browser visible (default on macOS)")
-    ap.add_argument("--attach-only", action="store_true", help="Only attach toggleable Skydive MCP; keep existing llm-deepseek untouched")
+    ap.add_argument("--attach-only", action="store_true", help="Only attach toggleable Skydive Connector; keep existing LLM providers untouched")
+    ap.add_argument("--keep-cloud-account", action="store_true", help="Keep DeepSeek Cloud Account provider enabled")
     ap.add_argument("--disabled", action="store_true", help="Install Skydive initially toggled OFF")
     ap.add_argument("--dsh-home", default="", help="Override DSH_HOME directory")
     args = ap.parse_args(argv)
@@ -402,15 +440,11 @@ def setup_main(argv: list[str] | None = None) -> int:
     if tui_dir.is_dir() and not (tui_dir / "package.json").exists():
         shutil.rmtree(tui_dir, ignore_errors=True)
 
-    # Save single API key into ~/.dsh/.credentials.yaml if provided (or in env)
-    key_val = (
-        args.api_key.strip()
-        or os.environ.get("DEEPSEEK_API_KEY", "").strip()
-        or os.environ.get("NEFON_API_KEY", "").strip()
-    )
+    # Save single NEFON_API_KEY into ~/.dsh/.credentials.yaml if provided (never overwrites DEEPSEEK_API_KEY!)
+    key_val = args.api_key.strip() or os.environ.get("NEFON_API_KEY", "").strip()
     if key_val:
         cred_file = write_dsh_credential(key_val, key_name=args.api_key_env, dsh_home=home)
-        print(f"[OK] Saved single credential `{args.api_key_env}` to {cred_file} (chmod 600)")
+        print(f"[OK] Saved dedicated credential `{args.api_key_env}` to {cred_file} (chmod 600)")
 
     hl: bool | None = None
     if args.headless:
@@ -420,7 +454,6 @@ def setup_main(argv: list[str] | None = None) -> int:
 
     base_url = (
         args.base_url.strip()
-        or os.environ.get("DEEPSEEK_BASE_URL", "").strip()
         or os.environ.get("NEFON_BASE_URL", "").strip()
         or None
     )
@@ -435,9 +468,10 @@ def setup_main(argv: list[str] | None = None) -> int:
             enabled=not args.disabled,
             headless=hl,
             attach_only=args.attach_only,
+            disable_cloud_account=not args.keep_cloud_account,
         )
         mode_lbl = "Plugins -> Connectors 1-click UI toggle" if prof != "headless" else "mcp-client"
-        print(f"[OK] Configured {pf} ({mode_lbl}, skydive={'OFF' if args.disabled else 'ON'})")
+        print(f"[OK] Configured {pf} (provider=Nefon [2 models], {mode_lbl}, skydive={'OFF' if args.disabled else 'ON'})")
 
     # Also update standalone patch file ~/.dsh/patches/skydive.yml for manual --patch use
     patch_dir = home / "patches"
@@ -484,21 +518,20 @@ def toggle_main(argv: list[str] | None = None) -> int:
         updated = set_skydive_enabled(target_state, profiles=profs, dsh_home=home)
         if updated:
             print(f"[OK] Skydive turned {'ON' if target_state else 'OFF'} in profiles: {', '.join(updated)}")
-            print("     (dsh web / Desktop hot-reloads mcp-manager live — no restart needed!)")
+            print("     (dsh web / Desktop hot-reloads Connectors live — no restart needed!)")
         else:
             print("[WARN] No configured dsh profiles found with skydive. Run `nefon-skydive-setup` first.")
             return 1
 
     conn = resolve_connection(dsh_home=home)
     statuses = get_skydive_profile_status(dsh_home=home)
-    print(f"Single Endpoint : {conn.base_url} ({conn.url_source})")
-    print(f"Single API Key  : {'configured' if conn.api_key else 'NOT SET'} ({conn.key_source}, ref={conn.api_key_env})")
-    print(f"Models (S1/S2)  : {conn.s1_model} / {conn.s2_model}")
+    print(f"Nefon Provider  : {conn.provider_id}  ->  {conn.base_url} ({conn.url_source})")
+    print(f"Nefon API Key   : {'configured' if conn.api_key else 'NOT SET'} ({conn.key_source}, ref={conn.api_key_env})")
+    print(f"Skydive Model   : {conn.s1_model} (S1: no-think+low | S2: think+high)")
     for pname, info in statuses.items():
         st = "ON" if info["enabled"] is True else ("OFF" if info["enabled"] is False else "NOT ATTACHED")
-        print(f"  - profile `{pname}`: skydive={st} [{info['mode']}] | baseURL={info['base_url'] or '(default)'}")
+        print(
+            f"  - profile `{pname}`: provider={info['provider']} ({info['model_count']} models) "
+            f"| skydive={st} [{info['mode']}] | baseURL={info['base_url'] or '(default)'}"
+        )
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(setup_main())

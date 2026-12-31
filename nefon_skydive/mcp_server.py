@@ -33,7 +33,7 @@ from nefon_skydive.desktop_agent import SkydiveDesktopAgent
 from nefon_skydive.desktop_session import DesktopBackend, DesktopObservation, SkydiveDesktopSession
 
 
-SERVER_INFO = {"name": "nefon-skydive", "version": "0.3.0"}
+SERVER_INFO = {"name": "nefon-skydive", "version": "0.4.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (

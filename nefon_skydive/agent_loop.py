@@ -1,8 +1,8 @@
 """Skydive + Skyvern 2.0 Two-Brain Autonomous Browser Agent Loop.
 
 Combines:
-  - System-1 Fast Actor: deepseek-v4.1-flash-instant + GaaD-lite JSON schema + action batching
-  - System-2 Deliberate Planner/Recovery/Validator: deepseek-v4.1-flash (thinking) + detail=high OCR
+  - System-1 Fast Actor: deepseek-v4.1-flash (`enable_thinking=False`) + `detail="low"` + GaaD-lite JSON schema + action batching
+  - System-2 Deliberate Planner/Recovery/Validator: deepseek-v4.1-flash (`enable_thinking=True`) + `detail="high"` OCR
   - Stagnation/loop detection with automatic S1 -> S2 escalation
   - Working memory compaction (keeps latest screenshot + compact history deltas)
   - Post-completion Skyvern Validator gate against live DOM + screenshot
@@ -242,7 +242,7 @@ class SkydiveAgent:
         data = json.dumps(payload).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "nefon-skydive/0.2",
+            "User-Agent": "nefon-skydive/0.4",
         }
         if self.cfg.api_key:
             headers["Authorization"] = f"Bearer {self.cfg.api_key}"

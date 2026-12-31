@@ -1,0 +1,540 @@
+{
+  "passed": 1,
+  "total": 1,
+  "pass_rate_pct": 100.0,
+  "total_wall_s": 36.2,
+  "total_steps": 7,
+  "avg_sec_per_step": 5.18,
+  "total_s1": 5,
+  "total_s2": 2,
+  "config": {
+    "two_brain": true,
+    "validator": true,
+    "s1_detail": "low",
+    "s2_detail": "high"
+  },
+  "tasks": [
+    {
+      "goal": "Starting from the Python 3 documentation homepage, actually navigate to the `json` standard library module page (URL ending in `library/json.html`, via Library Reference or the Quick search box). Once on the `library/json.html` page, report the exact function names for deserializing a string vs a file-like object.",
+      "url": "https://docs.python.org/3/library/json.html#encoders-and-decoders",
+      "status": "done",
+      "final_answer": "json.loads deserializes a str (string); json.load deserializes a file-like object.",
+      "steps": 7,
+      "total_wall_s": 36.23,
+      "s1_calls": 5,
+      "s2_calls": 2,
+      "validator_calls": 1,
+      "memory": [
+        "json.loads(s) deserializes str/bytes/bytearray; json.load(fp) deserializes file-like object."
+      ],
+      "downloads": [],
+      "trace": [
+        {
+          "step": 1,
+          "brain": "S1(fast)",
+          "thought": "Use Quick search box for json module.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "fill",
+              "id": 6,
+              "text": "json"
+            },
+            {
+              "type": "click",
+              "id": 7
+            }
+          ],
+          "llm": {
+            "llm_ms": 1118.8,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3258,
+            "cached_tokens": 3258,
+            "completion_tokens": 65,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 36.2,
+            "capture_ms": 33.3,
+            "act_ms": 670.9,
+            "settle_ms": 172.8,
+            "diff_ms": 56.8
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_01.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "fill",
+              "id": 6,
+              "method": "pw_fill",
+              "value": "json"
+            },
+            {
+              "ok": true,
+              "action": "click",
+              "id": 7,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 28.781250000000004,
+            "added_labels": [
+              "a:Input and output",
+              "a:Search",
+              "a:What’s New in Python 2.6",
+              "a:What’s new in Python 3.14",
+              "a:json",
+              "a:json — JSON encoder and decoder",
+              "a:json.tool",
+              "input:Search",
+              "span:JSON",
+              "span:json"
+            ],
+            "removed_labels": [
+              "a:All versions",
+              "a:Audio/Visual Talks",
+              "a:Beginner's Guide",
+              "a:Book List",
+              "a:Built-ins reference",
+              "a:Deprecations",
+              "a:Download these documents",
+              "a:Extending and embedding",
+              "a:FAQs",
+              "a:Installing Python modules",
+              "a:Language reference",
+              "a:Library reference",
+              "a:PEP Index",
+              "a:Python 2.6 (EOL)",
+              "a:Python 2.7 (EOL)",
+              "a:Python 3.0 (EOL)",
+              "a:Python 3.1 (EOL)",
+              "a:Python 3.10 (EOL)",
+              "a:Python 3.11 (security-fixes)",
+              "a:Python 3.12 (security-fixes)",
+              "a:Python 3.13 (security-fixes)",
+              "a:Python 3.14 (stable)",
+              "a:Python 3.15 (stable)",
+              "a:Python 3.16 (in development)",
+              "a:Python 3.2 (EOL)",
+              "a:Python 3.3 (EOL)",
+              "a:Python 3.4 (EOL)",
+              "a:Python 3.5 (EOL)",
+              "a:Python 3.6 (EOL)",
+              "a:Python 3.7 (EOL)",
+              "a:Python 3.8 (EOL)",
+              "a:Python 3.9 (EOL)",
+              "a:Python Developer’s Guide",
+              "a:Python Enhancement Proposals",
+              "a:Python Packaging User Guide",
+              "a:Python developer's guide",
+              "a:Python setup and usage",
+              "a:Python's C API",
+              "a:Static Typing with Python",
+              "a:Topic guides",
+              "a:Tutorial",
+              "a:What's new in Python 3.15?",
+              "a:all \"What's new\" documents since Python 2.0",
+              "input:Quick search"
+            ],
+            "value_changes": [
+              "input:=search"
+            ],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 2,
+          "brain": "S1(fast)",
+          "thought": "Click the exact `json — JSON encoder and decoder` result.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 15
+            }
+          ],
+          "llm": {
+            "llm_ms": 775.7,
+            "vision_ms_hdr": 0.5,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2824,
+            "cached_tokens": 2824,
+            "completion_tokens": 52,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 16.5,
+            "capture_ms": 26.7,
+            "act_ms": 234.5,
+            "settle_ms": 1797.7,
+            "diff_ms": 34.8
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_02.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 15,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 39.2625,
+            "added_labels": [
+              "a:Basic Usage",
+              "a:Character Encodings",
+              "a:Command-line interface",
+              "a:Command-line options",
+              "a:ECMA-404",
+              "a:Encoders and Decoders",
+              "a:Exceptions",
+              "a:Implementation Limitations",
+              "a:Improve this page",
+              "a:Infinite and NaN Number Values",
+              "a:Internet Data Handling",
+              "a:JSON (JavaScript Object Notation)",
+              "a:JavaScript",
+              "a:Lib/json/__init__.py",
+              "a:RFC 4627",
+              "a:RFC 7159",
+              "a:Repeated Names Within an Object",
+              "a:Report a bug",
+              "a:Show source",
+              "a:Standard Compliance and Interoperability",
+              "a:Table of Contents",
+              "a:The Python standard library",
+              "a:Top-level Non-Object, Non-Array Values",
+              "a:[1]",
+              "a:email.iterators: Iterators",
+              "a:mailbox — Manipulate mailboxes in various formats",
+              "a:marshal",
+              "a:next",
+              "a:pickle",
+              "a:previous",
+              "input:Quick search",
+              "span:[",
+              "span:]",
+              "span:email.iterators",
+              "span:mailbox"
+            ],
+            "removed_labels": [
+              "a:Input and output",
+              "a:Search",
+              "a:What’s New in Python 2.6",
+              "a:What’s new in Python 3.14",
+              "a:json",
+              "a:json.tool",
+              "input:Search"
+            ],
+            "value_changes": [
+              "input:=Go"
+            ],
+            "new_alerts": [
+              "Warning Be cautious when parsing JSON data from untrusted sources. A malicious JSON string may cause the decoder to consume considerable CPU and memory resourc…"
+            ],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 3,
+          "brain": "S1(fast)",
+          "thought": "Already on library/json.html; click Encoders and Decoders [23].",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "click",
+              "id": 23
+            }
+          ],
+          "llm": {
+            "llm_ms": 677.1,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 3472,
+            "cached_tokens": 3472,
+            "completion_tokens": 45,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 46.5,
+            "capture_ms": 32.7,
+            "act_ms": 135.4,
+            "settle_ms": 340.3,
+            "diff_ms": 35.5
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_03.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "click",
+              "id": 23,
+              "method": "pw_locator",
+              "navigated": true
+            }
+          ],
+          "next_diff": {
+            "url_changed": true,
+            "pixel_diff_pct": 47.125,
+            "added_labels": [
+              "a:JSON-RPC",
+              "a:dict"
+            ],
+            "removed_labels": [
+              "a:3.15.3 documentation",
+              "a:ECMA-404",
+              "a:Internet Data Handling",
+              "a:JSON (JavaScript Object Notation)",
+              "a:JavaScript",
+              "a:Lib/json/__init__.py",
+              "a:Python",
+              "a:RFC 4627",
+              "a:RFC 7159",
+              "a:The Python standard library",
+              "a:[1]",
+              "a:index",
+              "a:marshal",
+              "a:modules",
+              "a:next",
+              "a:pickle",
+              "a:previous",
+              "input:",
+              "input:Quick search",
+              "select:Language",
+              "select:Python version",
+              "select:Theme Auto Light Dark",
+              "span:JSON",
+              "span:[",
+              "span:]"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 4,
+          "brain": "S1(fast)",
+          "thought": "Scroll down to read json.loads and json.load signatures.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "llm": {
+            "llm_ms": 3884.5,
+            "vision_ms_hdr": 0.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2728,
+            "cached_tokens": 1233,
+            "completion_tokens": 57,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 33.9,
+            "capture_ms": 29.6,
+            "act_ms": 53.5,
+            "settle_ms": 131.5,
+            "diff_ms": 38.5
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_04.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "down",
+              "amount": 600
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 33.106249999999996,
+            "added_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only",
+              "a:list"
+            ],
+            "removed_labels": [],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 5,
+          "brain": "S1(fast)",
+          "thought": "Scroll up slightly to read json.loads and json.load signatures.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "up",
+              "amount": 500
+            }
+          ],
+          "llm": {
+            "llm_ms": 4433.2,
+            "vision_ms_hdr": 453.6,
+            "vision_tokens_hdr": 377,
+            "prompt_tokens": 2790,
+            "cached_tokens": 1233,
+            "completion_tokens": 57,
+            "reasoning_chars": 0,
+            "model": "deepseek-v4.1-flash-cua"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 35.4,
+            "capture_ms": 47.7,
+            "act_ms": 9.1,
+            "settle_ms": 131.6,
+            "diff_ms": 47.1
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_05.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "up",
+              "amount": 500
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 32.7875,
+            "added_labels": [],
+            "removed_labels": [
+              "a:JSONDecodeError",
+              "a:decimal.Decimal",
+              "a:float",
+              "a:keyword-only"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 6,
+          "brain": "S2(forced_recovery)",
+          "thought": "Scroll up slightly to confirm json.loads and json.load signatures.",
+          "status": "continue",
+          "actions": [
+            {
+              "type": "scroll",
+              "direction": "up",
+              "amount": 400
+            }
+          ],
+          "llm": {
+            "llm_ms": 6596.4,
+            "vision_ms_hdr": 1032.6,
+            "vision_tokens_hdr": 772,
+            "prompt_tokens": 3236,
+            "cached_tokens": 1258,
+            "completion_tokens": 110,
+            "reasoning_chars": 214,
+            "model": "deepseek-v4.1-flash"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 30.2,
+            "capture_ms": 30.2,
+            "act_ms": 15.8,
+            "settle_ms": 131.0,
+            "diff_ms": 45.9
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_06.jpg",
+          "act_results": [
+            {
+              "ok": true,
+              "action": "scroll",
+              "direction": "up",
+              "amount": 400
+            }
+          ],
+          "next_diff": {
+            "url_changed": false,
+            "pixel_diff_pct": 27.006249999999998,
+            "added_labels": [
+              "a:bytearray",
+              "a:bytes",
+              "a:conversion table",
+              "a:load()",
+              "span:str"
+            ],
+            "removed_labels": [
+              "a:JSON-RPC",
+              "a:dict",
+              "a:list"
+            ],
+            "value_changes": [],
+            "new_alerts": [],
+            "new_downloads": [],
+            "no_effect": false
+          }
+        },
+        {
+          "step": 7,
+          "brain": "S2(forced_recovery)",
+          "thought": "Answer visible: json.loads (str) and json.load (file-like).",
+          "status": "done",
+          "actions": [],
+          "llm": {
+            "llm_ms": 7373.1,
+            "vision_ms_hdr": 1060.2,
+            "vision_tokens_hdr": 772,
+            "prompt_tokens": 3357,
+            "cached_tokens": 1258,
+            "completion_tokens": 133,
+            "reasoning_chars": 156,
+            "model": "deepseek-v4.1-flash"
+          },
+          "obs_clocks": {
+            "dom_mark_ms": 30.7,
+            "capture_ms": 28.7,
+            "act_ms": 13.6,
+            "settle_ms": 131.1,
+            "diff_ms": 46.4
+          },
+          "screenshot": "/tmp/skydive_r3_t16_shots/T16_live_python_docs_nav/step_07.jpg",
+          "validator": {
+            "passed": true,
+            "reason": "Live page at docs.python.org/3/library/json.html confirms json.loads deserializes a str (string) and json.load deserializes a file-like object.",
+            "meta": {
+              "llm_ms": 6417.8,
+              "vision_ms_hdr": 505.6,
+              "vision_tokens_hdr": 377,
+              "prompt_tokens": 1986,
+              "cached_tokens": 309,
+              "completion_tokens": 145,
+              "reasoning_chars": 265,
+              "model": "deepseek-v4.1-flash"
+            }
+          }
+        }
+      ],
+      "error": null,
+      "id": "T16_live_python_docs_nav",
+      "passed": true,
+      "grade_detail": "url=https://docs.python.org/3/library/json.html#encoders-and-decoders ans=json.loads deserializes a str (string); json.load deserializes a file-like object."
+    }
+  ]
+}

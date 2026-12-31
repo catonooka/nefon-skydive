@@ -282,7 +282,7 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "nefon-skydive"
-        assert r1["result"]["serverInfo"]["version"] == "0.3.0"
+        assert r1["result"]["serverInfo"]["version"] == "0.4.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -305,48 +305,93 @@ def test_mcp_protocol() -> None:
 
 
 def test_single_endpoint_and_toggle() -> None:
+    import os
     import tempfile
+    from nefon_skydive.dsh_config import load_yaml_safe
+
     with tempfile.TemporaryDirectory() as td:
         dsh_home = Path(td) / ".dsh"
-        # Seed an existing custom MCP server in `web` to prove non-destructive merge!
+        # Seed:
+        #   1) an existing custom MCP server (`other-mcp`)
+        #   2) another existing pi-ai provider (`openai`)
+        #   3) a stale v0.3 `llm-deepseek` override pointing to Nefon (must be cleaned up automatically!)
+        #   4) an existing official `DEEPSEEK_API_KEY` in .credentials.yaml (must NEVER collide with NEFON_API_KEY!)
         (dsh_home / "profiles" / "web").mkdir(parents=True)
         (dsh_home / "profiles" / "web" / "cordis.patch.yml").write_text(
-            "- id: mcp-manager\n  config:\n    servers:\n      other-mcp:\n        transport: stdio\n        command: echo\n        enabled: true\n",
+            "- id: llm-deepseek\n"
+            "  config:\n"
+            "    baseURL: https://sv41.example.com/nefon\n"
+            "    models:\n"
+            "      - id: deepseek-v4.1-flash\n"
+            "- id: llm-pi-ai\n"
+            "  config:\n"
+            "    providers:\n"
+            "      openai:\n"
+            "        apiKeyEnv: OPENAI_API_KEY\n"
+            "- id: mcp-manager\n"
+            "  config:\n"
+            "    servers:\n"
+            "      other-mcp:\n"
+            "        transport: stdio\n"
+            "        command: echo\n"
+            "        enabled: true\n",
             encoding="utf-8",
         )
-        write_dsh_credential("test-single-key-123", key_name="DEEPSEEK_API_KEY", dsh_home=dsh_home)
+        write_dsh_credential("cloud-deepseek-secret", key_name="DEEPSEEK_API_KEY", dsh_home=dsh_home)
+        write_dsh_credential("test-nefon-key-123", key_name="NEFON_API_KEY", dsh_home=dsh_home)
         configure_profile("web", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon/v1", enabled=True)
         configure_profile("headless", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon", enabled=True)
 
-        # Verify single endpoint + single key auto-discovery from ~/.dsh (with no env vars!)
-        import os
+        # Verify dedicated `Nefon` provider + NEFON_API_KEY auto-discovery (zero collision with DEEPSEEK_API_KEY!)
         old_env = {k: os.environ.pop(k, None) for k in ("DEEPSEEK_BASE_URL", "NEFON_BASE_URL", "DEEPSEEK_API_KEY", "NEFON_API_KEY", "OPENAI_API_KEY")}
         try:
+            os.environ["DEEPSEEK_API_KEY"] = "cloud-env-must-be-ignored"
             conn = resolve_connection(profile="web", dsh_home=dsh_home)
+            assert conn.provider_id == "nefon", conn
             assert conn.base_url == "https://sv41.example.com/nefon", conn
-            assert conn.api_key == "test-single-key-123", conn
-            assert conn.api_key_env == "DEEPSEEK_API_KEY", conn
-            assert conn.s1_model == "deepseek-v4.1-flash-cua" and conn.s2_model == "deepseek-v4.1-flash", conn
+            assert conn.api_key == "test-nefon-key-123", conn
+            assert conn.api_key_env == "NEFON_API_KEY", conn
+            assert conn.s1_model == "deepseek-v4.1-flash" and conn.s2_model == "deepseek-v4.1-flash", conn
         finally:
+            os.environ.pop("DEEPSEEK_API_KEY", None)
             for k, v in old_env.items():
                 if v is not None:
                     os.environ[k] = v
 
-        # Verify non-destructive merge preserved `other-mcp` AND mounted native `mcp-server-skydive`!
+        # Verify exact YAML schema: 2 models only, stale llm-deepseek removed, other-mcp & openai preserved!
+        web_patch = load_yaml_safe(dsh_home / "profiles" / "web" / "cordis.patch.yml")
+        assert not any(isinstance(e, dict) and e.get("id") == "llm-deepseek" for e in web_patch), "legacy llm-deepseek Nefon override should be removed"
+        piai = next(e["config"] for e in web_patch if isinstance(e, dict) and e.get("id") == "llm-pi-ai")
+        assert "openai" in piai["providers"] and "nefon" in piai["providers"]
+        nefon_p = piai["providers"]["nefon"]
+        assert nefon_p["displayName"] == "Nefon"
+        assert nefon_p["api"] == "openai-completions"
+        assert nefon_p["baseURL"] == "https://sv41.example.com/nefon/v1"
+        assert nefon_p["apiKeyEnv"] == "NEFON_API_KEY"
+        assert nefon_p["compat"]["thinkingFormat"] == "deepseek"
+        assert nefon_p["compat"]["supportsReasoningEffort"] is True
+        mids = [m["id"] for m in nefon_p["models"]]
+        assert mids == ["deepseek-v4.1-flash", "deepseek-v4.1-flash-unbound"], mids
+        for m in nefon_p["models"]:
+            assert m["reasoningEfforts"]["off"] is None
+            assert m["reasoningEfforts"]["low"] == "low"
+            assert m["reasoningEfforts"]["max"] == "max"
+
         web_txt = (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8")
         assert "other-mcp:" in web_txt and "mcp-server-skydive" in web_txt
-        assert "NEFON_API_KEY" not in web_txt and "NEFON_BASE_URL" not in web_txt
+        assert "test-nefon-key-123" not in web_txt
 
-        # Verify toggle OFF -> ON cleanly across both `web` (mcp-manager) and `headless` (mcp-client)!
+        # Verify toggle OFF -> ON cleanly across both `web` and `headless`!
         st0 = get_skydive_profile_status(dsh_home=dsh_home)
         assert st0["web"]["enabled"] is True and st0["headless"]["enabled"] is True, st0
+        assert st0["web"]["provider"] == "nefon" and st0["web"]["model_count"] == 2, st0
         set_skydive_enabled(False, dsh_home=dsh_home)
         st1 = get_skydive_profile_status(dsh_home=dsh_home)
         assert st1["web"]["enabled"] is False and st1["headless"]["enabled"] is False, st1
         set_skydive_enabled(True, dsh_home=dsh_home)
         st2 = get_skydive_profile_status(dsh_home=dsh_home)
         assert st2["web"]["enabled"] is True and st2["headless"]["enabled"] is True, st2
-        print("[OK] Single endpoint + single DEEPSEEK_API_KEY auto-discovery + non-destructive merge + live ON/OFF toggle verified")
+        print("[OK] Dedicated Nefon provider (2 models, zero DEEPSEEK_API_KEY collision, legacy cleanup) + live ON/OFF toggle verified")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """Two-Brain Autonomous macOS Desktop CUA Loop (OpenAI Skydive + Freefall + Skyvern 2.0).
 
 Uses the same high-speed Two-Brain engine proven on our 16/16 Web benchmark:
-  - System-1 Fast Actor: deepseek-v4.1-flash-cua + detail="low" (~409 ms WMMA ViT) + strict JSON schema
-  - System-2 Deliberate Planner / Recovery / Validator: deepseek-v4.1-flash (Thinking) + detail="high" Max-OCR
+  - System-1 Fast Actor: deepseek-v4.1-flash (`enable_thinking=False`) + `detail="low"` (~409 ms WMMA ViT) + strict JSON schema
+  - System-2 Deliberate Planner / Recovery / Validator: deepseek-v4.1-flash (`enable_thinking=True`) + `detail="high"` Max-OCR
   - Automatic Safety Gate pause (status="needs_confirmation") on destructive UI actions
 """
 
@@ -177,7 +177,7 @@ class SkydiveDesktopAgent:
             payload["reasoning_effort"] = effort
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "nefon-skydive/0.2",
+            "User-Agent": "nefon-skydive/0.4",
         }
         if self.cfg.api_key:
             headers["Authorization"] = f"Bearer {self.cfg.api_key}"

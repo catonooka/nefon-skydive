@@ -24,8 +24,8 @@ flowchart LR
         NEFON["Nefon C++20/CUDA Engine (`v0.7.25+`)<br/>DeepSeek-V4.1-Flash TP4<br/>Split-TF32 WMMA ViT (~409 ms/frame)<br/>PrefixRing KV Cache + GaaD-lite JSON"]
     end
 
-    DSH <-->|"OpenAI API + Vision (NEFON_BASE_URL)"| NEFON
-    MCP <-->|"Two-Brain S1 (-cua) + S2 (Thinking)"| NEFON
+    DSH <-->|"Dedicated Nefon Provider (NEFON_API_KEY)"| NEFON
+    MCP <-->|"Two-Brain S1 (no-think+low) + S2 (think+high)"| NEFON
 ```
 
 ---
@@ -38,7 +38,7 @@ Run `nefon-skydive` directly on your MacBook so DeepSeek Harness (`dsh`) can see
 - **Native macOS Accessibility Tree (`AXUIElement`) + Color-Coded Set-of-Mark:** Walks the focused app, open dialogs/sheets, and menu bar to overlay numbered badges (`[1]`, `[2]`, ...) in the exact same color palette as the Web engine (Green = buttons, Orange = text inputs/toggles/sliders, Purple = menus/tabs, Blue = links/rows). Automatically falls back to a 4-edge pink logical coordinate grid on canvas/game/sparse-AX apps.
 - **Freefall Background Mode (`AXPress` / `AXSetValue`):** Triggers native Accessibility actions **without hijacking your mouse cursor** whenever supported (`[bg-ok]`), and automatically self-heals to Quartz `CGEvent` clicks/drags/scrolls/hotkeys + full **Unicode/Vietnamese UTF-8 typing**.
 - **OpenSky Safety Gate (`SKYDIVE_SAFE_MODE=1`):** Automatically pauses and requests user confirmation (`needs_confirmation`) before clicking destructive buttons (`Empty Trash`, `Erase`, `Format`, `Pay Now`, `Confirm Payment`, `Shut Down`, etc.).
-- **Two-Brain Autonomous Desktop Runner (`desktop_run_task`):** System-1 Fast Actor (`deepseek-v4.1-flash-cua` + `detail="low"` `~409 ms` vision) with automatic System-2 Thinking + `detail="high"` recovery & completion validation.
+- **Two-Brain Autonomous Desktop Runner (`desktop_run_task`):** System-1 Fast Actor (`enable_thinking=False` + `detail="low"` `~409 ms` vision) with automatic System-2 Thinking (`enable_thinking=True` + `detail="high"`) recovery & completion validation — works seamlessly on your active Nefon model!
 
 ### 2. Skyvern 2.0 Web Browser Engine (`16 / 16 = 100%`, `3.96 s/step`)
 - **Color-Coded Non-Overlapping Set-of-Mark (SoM) + True Occlusion Culling (`elementsFromPoint`) + Blocking Modal Detection.**
@@ -49,9 +49,11 @@ Run `nefon-skydive` directly on your MacBook so DeepSeek Harness (`dsh`) can see
 
 ---
 
-## 60-Second MacBook Setup (1 Endpoint · 1 Key · 1-Click Toggle)
+## 60-Second MacBook Setup (Dedicated `Nefon` Provider · 2 Clean Models · Hidden Toggleable Skydive)
 
-`nefon-skydive` shares the **exact same single endpoint (`baseURL`) and single API key (`DEEPSEEK_API_KEY`)** that you configure once in **DeepSeek Harness (`dsh`)** — no duplicate env files, no second API key, and a native **1-click ON/OFF toggle** inside `dsh`!
+`nefon-skydive v0.4.0` registers a clean custom **`Nefon`** provider (`NEFON_API_KEY`) inside **DeepSeek Harness (`dsh`)** without ever touching your official **DeepSeek API** (`DEEPSEEK_API_KEY`):
+- **2 clean models only:** `DeepSeek-V4.1-Flash` & `DeepSeek-V4.1-Flash Unbound` — each with native **`Off / Low (Auto-CoT) / Medium / High / Max`** reasoning effort selector right next to the model name!
+- **Hidden toggleable Skydive:** Runs quietly in the background under **Plugins → Connectors → `skydive`** with a 1-click ON/OFF toggle switch, auto-reading `Nefon`'s single endpoint + `NEFON_API_KEY` straight from `~/.dsh`.
 
 ### Step 1 — Run the 1-Command Installer on your MacBook
 
@@ -63,14 +65,14 @@ Or non-interactively (or pass `--attach-only` to keep your existing `dsh` LLM co
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
-  DEEPSEEK_BASE_URL="https://sv41.example.com/nefon" DEEPSEEK_API_KEY="your-single-api-key" bash
+  NEFON_BASE_URL="https://sv41.example.com/nefon" NEFON_API_KEY="your-nefon-key" bash
 ```
 
 The installer automatically:
 1. Creates an isolated Python venv at `~/.nefon-skydive/.venv` and installs `nefon-skydive` (macOS `PyObjC` Quartz/Cocoa/AX + Playwright Chromium).
 2. Auto-installs `@deepseek-ai/dsh@latest` into `~/.local` (no `sudo` required).
-3. Non-destructively configures `~/.dsh/profiles/{web,headless,desktop}/cordis.patch.yml` with **one endpoint + one key (`DEEPSEEK_API_KEY` in `~/.dsh/.credentials.yaml`)** and mounts `skydive` inside **`mcp-manager`** so you can toggle it **ON/OFF live with 1 click** right in the `dsh` UI (or via `nefon-skydive-toggle on | off | status`).
-4. Runs `nefon-skydive-doctor` to verify your single endpoint/key, toggle state, macOS permissions, and live Nefon server.
+3. Non-destructively configures `~/.dsh/profiles/{web,headless,desktop}/cordis.patch.yml` with the dedicated **`Nefon`** provider (`NEFON_API_KEY` in `~/.dsh/.credentials.yaml`), exposes **2 clean models** (`DeepSeek-V4.1-Flash` & `DeepSeek-V4.1-Flash Unbound`), and mounts `skydive` inside **Plugins → Connectors** with a **1-click ON/OFF switch** (also toggleable via `nefon-skydive-toggle on | off | status`).
+4. Runs `nefon-skydive-doctor` to verify your `Nefon` endpoint/key, toggle state, macOS permissions, and live server.
 
 ### Step 2 — Grant 2 One-Time macOS Permissions (for Desktop Control)
 
@@ -140,15 +142,15 @@ SKYDIVE_CDP_URL="http://127.0.0.1:9222" nefon-skydive --url "https://github.com"
 
 | Env Variable | Default | Description |
 | :--- | :--- | :--- |
-| `DEEPSEEK_BASE_URL` | *(auto from `~/.dsh`)* | Optional override; by default auto-reads `llm-deepseek.baseURL` straight from `~/.dsh`! |
-| `DEEPSEEK_API_KEY` | *(auto from `~/.dsh/.credentials.yaml`)* | Optional override; by default auto-reads the single key stored in `~/.dsh/.credentials.yaml`! |
+| `NEFON_BASE_URL` | *(auto from `~/.dsh`)* | Optional override; by default auto-reads `providers.nefon.baseURL` straight from `~/.dsh`! |
+| `NEFON_API_KEY` | *(auto from `~/.dsh/.credentials.yaml`)* | Optional override; by default auto-reads `refs.NEFON_API_KEY` from `~/.dsh/.credentials.yaml`! |
 | `SKYDIVE_HEADLESS` | `0` on macOS (`1` on Linux) | Set `0` to show the Playwright browser window live |
 | `SKYDIVE_CDP_URL` | *(empty)* | Attach Playwright to an existing Chrome CDP endpoint (`http://127.0.0.1:9222`) |
 | `SKYDIVE_USER_DATA_DIR` | *(empty)* | Persistent Chromium profile directory to retain cookies/logins |
 | `SKYDIVE_BACKGROUND_MODE` | `1` | Prefer Freefall-style `AXPress`/`AXSetValue` without stealing mouse on macOS |
 | `SKYDIVE_SAFE_MODE` | `1` | Pause and require confirmation before destructive clicks (`Delete`/`Pay`/`Empty Trash`) |
-| `SKYDIVE_S1_MODEL` | `deepseek-v4.1-flash-cua` | Fast System-1 Actor model ID |
-| `SKYDIVE_S2_MODEL` | `deepseek-v4.1-flash` | Deliberate System-2 Planner/Recovery/Validator model ID |
+| `SKYDIVE_S1_MODEL` | *(active Nefon model)* | Fast System-1 Actor model ID (defaults to `deepseek-v4.1-flash`, runs with `enable_thinking=False` + `detail="low"`) |
+| `SKYDIVE_S2_MODEL` | *(active Nefon model)* | Deliberate System-2 Planner/Recovery/Validator model ID (runs with `enable_thinking=True` + `detail="high"`) |
 
 ---
 

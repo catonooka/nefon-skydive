@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nefon-skydive"
-version = "0.3.0"
-description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) MCP plugin — single endpoint, single key, 1-click UI toggle"
+version = "0.4.0"
+description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) plugin — dedicated Nefon provider (2 clean models) + hidden toggleable Skydive Connector"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

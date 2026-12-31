@@ -17,7 +17,7 @@ from .dsh_setup import get_skydive_profile_status
 
 
 def _http_get_json(url: str, api_key: str = "", timeout_s: int = 8) -> tuple[bool, Any]:
-    headers = {"User-Agent": "nefon-skydive-doctor/0.3"}
+    headers = {"User-Agent": "nefon-skydive-doctor/0.4"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, headers=headers)
@@ -37,6 +37,7 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
     report: dict[str, Any] = {
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "python": sys.version.split()[0],
+        "provider_id": conn.provider_id,
         "endpoint": base,
         "endpoint_source": conn.url_source,
         "api_key_configured": bool(api_key),
@@ -114,13 +115,13 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"=== nefon-skydive doctor ({rep['os']}, Python {rep['python']}) ===")
     print(f"  dsh CLI          : {rep['dsh_path'] or 'NOT FOUND (install: npm install -g --prefix ~/.local @deepseek-ai/dsh@latest)'}")
-    print(f"  Single Endpoint  : {rep['endpoint']}  [{rep['endpoint_source']}]")
-    print(f"  Single API Key   : {'configured' if rep['api_key_configured'] else 'NOT SET'}  [{rep['api_key_source']}]")
-    print(f"  Models (S1 / S2) : {rep['models_s1_s2'][0]} / {rep['models_s1_s2'][1]}")
+    print(f"  Nefon Provider   : {rep['provider_id']}  ->  {rep['endpoint']}  [{rep['endpoint_source']}]")
+    print(f"  Nefon API Key    : {'configured' if rep['api_key_configured'] else 'NOT SET'}  [{rep['api_key_source']}, ref={rep['api_key_ref']}]")
+    print(f"  Skydive Model    : {rep['models_s1_s2'][0]} (S1: no-think+low | S2: think+high)")
 
     for pname, info in (rep.get("dsh_profiles") or {}).items():
         st = "ON" if info["enabled"] is True else ("OFF" if info["enabled"] is False else "NOT ATTACHED")
-        print(f"  dsh `{pname}`       : skydive={st} ({info['mode']})")
+        print(f"  dsh `{pname}`       : provider={info.get('provider')} ({info.get('model_count', 0)} models) | skydive={st} ({info['mode']})")
 
     srv = rep["nefon_server"]
     if srv.get("health_ok"):

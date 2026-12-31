@@ -1,61 +1,59 @@
-# Single-Endpoint · Single-Key DeepSeek Harness (`dsh`) profile patch (`~/.dsh/profiles/{web,desktop}/cordis.patch.yml`)
+# Clean v0.4.0 DeepSeek Harness (`dsh`) profile patch (`~/.dsh/profiles/{web,desktop}/cordis.patch.yml`)
 #
-# - ONE endpoint (`baseURL`) + ONE standard key (`DEEPSEEK_API_KEY` stored in `~/.dsh/.credentials.yaml`
-#   or entered directly in `dsh` Settings -> Models -> DeepSeek API).
-# - `skydive` is registered under `mcp-manager.config.servers` so you get a native 1-click ON/OFF toggle
-#   switch right inside the `dsh` Web / Desktop UI (zero restart needed!).
-# - `skydive` auto-reads `baseURL` & `DEEPSEEK_API_KEY` directly from `~/.dsh` on every call — no duplicated env vars!
-- id: llm-deepseek
+# - Dedicated custom `Nefon` provider (`llm-pi-ai` -> `providers.nefon`, `apiKeyEnv: NEFON_API_KEY`)
+#   leaving official `DeepSeek API` (`DEEPSEEK_API_KEY`) 100% untouched!
+# - Exactly 2 clean models (`DeepSeek-V4.1-Flash` & `DeepSeek-V4.1-Flash Unbound`) with native
+#   `Off / Low / Medium / High / Max` reasoning effort picker right next to the model name.
+# - `skydive` runs cleanly hidden in the background as a native 1-click toggleable Connector
+#   (`Plugins -> Connectors -> skydive`) and auto-reads `Nefon`'s endpoint & `NEFON_API_KEY` from `~/.dsh`.
+- id: llm-pi-ai
   config:
-    baseURL: https://YOUR-NEFON-HOST
-    apiKeyEnv: DEEPSEEK_API_KEY
-    defaultContextWindow: 262144
-    maxTokens: 32768
-    streamIdleTimeoutMs: 300000
-    reasoningEffort: low
-    models:
-      - id: deepseek-v4.1-flash
-        name: DeepSeek-V4.1-Flash (Nefon TP4)
-        contextWindow: 262144
-        maxTokens: 32768
-        inputModalities:
-          - text
-          - image
-        systemPromptUpdate: in-history
-        toolUpdate: addition-only
-      - id: deepseek-v4.1-flash-cua
-        name: DeepSeek-V4.1-Flash CUA Fast Actor (409ms Vision)
-        contextWindow: 262144
-        maxTokens: 8192
-        inputModalities:
-          - text
-          - image
-        systemPromptUpdate: in-history
-        toolUpdate: addition-only
-      - id: deepseek-v4.1-flash-fast
-        name: DeepSeek-V4.1-Flash Fast (Subagent)
-        contextWindow: 262144
-        maxTokens: 16384
-        inputModalities:
-          - text
-          - image
-        systemPromptUpdate: in-history
-        toolUpdate: addition-only
-      - id: deepseek-v4.1-flash-instant
-        name: DeepSeek-V4.1-Flash Instant (No-Think)
-        contextWindow: 262144
-        maxTokens: 8192
-        inputModalities:
-          - text
-        systemPromptUpdate: in-history
-        toolUpdate: addition-only
+    providers:
+      nefon:
+        displayName: Nefon
+        apiKeyEnv: NEFON_API_KEY
+        api: openai-completions
+        baseURL: https://YOUR-NEFON-HOST/v1
+        compat:
+          thinkingFormat: deepseek
+          supportsReasoningEffort: true
+          supportsDeveloperRole: false
+          supportsUsageInStreaming: true
+          requiresReasoningContentOnAssistantMessages: true
+        models:
+          - id: deepseek-v4.1-flash
+            name: DeepSeek-V4.1-Flash
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+              - image
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
+              max: max
+          - id: deepseek-v4.1-flash-unbound
+            name: DeepSeek-V4.1-Flash Unbound
+            contextWindow: 262144
+            maxTokens: 32768
+            input:
+              - text
+              - image
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
+              max: max
 - id: credentials
   disabled: false
 - id: llm-deepseek-account
   disabled: true
 - id: agent-default-model
   config:
-    provider: deepseek-official
+    provider: nefon
     model: deepseek-v4.1-flash
     reasoningEffort: low
 - id: session-title-llm

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# 1-Command Installer for nefon-skydive v0.3.0 (macOS Desktop + Skyvern 2.0 Web + DeepSeek Harness `dsh`)
+# 1-Command Installer for nefon-skydive v0.4.0 (macOS Desktop + Skyvern 2.0 Web + DeepSeek Harness `dsh`)
 #
-# Single Endpoint · Single Key (`DEEPSEEK_API_KEY`) · Native 1-Click ON/OFF Toggle in `dsh` UI!
+# Dedicated `Nefon` Custom Provider (`NEFON_API_KEY`) · 2 Clean Models · Hidden Toggleable Skydive Connector!
+# Never touches or collides with official `DeepSeek API` (`DEEPSEEK_API_KEY`).
 #
-# Quick run (interactive or auto-reuses existing ~/.dsh endpoint & key):
+# Quick run (interactive or auto-reuses existing ~/.dsh Nefon endpoint & key):
 #   curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | bash
 #
 # Non-interactive run:
 #   curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
-#     DEEPSEEK_BASE_URL="https://sv41.example.com/nefon" DEEPSEEK_API_KEY="your-key" bash
+#     NEFON_BASE_URL="https://sv41.example.com/nefon" NEFON_API_KEY="your-nefon-key" bash
 #
 # Attach-only (keep your existing `dsh` LLM/model config 100% untouched, only add toggleable Skydive):
 #   curl -fsSL https://raw.githubusercontent.com/catonooka/nefon-skydive/main/scripts/install_mac_dsh.sh | \
@@ -27,8 +28,8 @@ SKIP_DSH_INSTALL="${SKYDIVE_SKIP_DSH_INSTALL:-0}"
 ATTACH_ONLY=0
 HEADLESS_FLAG=""
 
-BASE_URL_IN="${DEEPSEEK_BASE_URL:-${NEFON_BASE_URL:-}}"
-API_KEY_IN="${DEEPSEEK_API_KEY:-${NEFON_API_KEY:-}}"
+BASE_URL_IN="${NEFON_BASE_URL:-}"
+API_KEY_IN="${NEFON_API_KEY:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -44,10 +45,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-echo "================================================================="
-echo "  nefon-skydive v0.3.0 Installer"
-echo "  1 Endpoint · 1 Key (DEEPSEEK_API_KEY) · 1-Click UI Toggle"
-echo "================================================================="
+echo "==================================================================="
+echo "  nefon-skydive v0.4.0 Installer"
+echo "  Dedicated Nefon Provider (2 Models) · Hidden Toggleable Skydive"
+echo "==================================================================="
 echo ""
 
 prompt_input() {
@@ -133,32 +134,31 @@ else
   echo "[4/6] Skipping dsh CLI install (--skip-dsh)"
 fi
 
-# 5. Configure ONE endpoint + ONE key (`DEEPSEEK_API_KEY`) + toggleable `skydive` in ~/.dsh
+# 5. Configure dedicated `Nefon` provider (`NEFON_API_KEY`, 2 clean models) + toggleable `skydive` in ~/.dsh
 echo "[5/6] Configuring DeepSeek Harness (~/.dsh) non-destructively..."
 
-# Check if ~/.dsh ALREADY has a configured baseURL & key so re-running never re-prompts unnecessarily!
 EXISTING_URL="$("$VENV_DIR/bin/python" -c 'from nefon_skydive.dsh_config import resolve_connection; c = resolve_connection(); print(c.base_url if c.url_source.startswith("dsh:") else "")' 2>/dev/null || true)"
-EXISTING_KEY_OK="$("$VENV_DIR/bin/python" -c 'from nefon_skydive.dsh_config import read_dsh_credentials_refs; r = read_dsh_credentials_refs(); print("1" if r.get("DEEPSEEK_API_KEY") else "")' 2>/dev/null || true)"
+EXISTING_KEY_OK="$("$VENV_DIR/bin/python" -c 'from nefon_skydive.dsh_config import read_dsh_credentials_refs; r = read_dsh_credentials_refs(); print("1" if r.get("NEFON_API_KEY") else "")' 2>/dev/null || true)"
 
 if [ "$ATTACH_ONLY" = "0" ]; then
   if [ -z "$BASE_URL_IN" ]; then
     if [ -n "$EXISTING_URL" ]; then
       BASE_URL_IN="$EXISTING_URL"
-      echo "  -> Keeping existing DeepSeek API endpoint: $BASE_URL_IN"
+      echo "  -> Keeping existing Nefon endpoint: $BASE_URL_IN"
     else
-      BASE_URL_IN="$(prompt_input 'Enter your DeepSeek/Nefon API URL (e.g. https://sv41.example.com/nefon or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
+      BASE_URL_IN="$(prompt_input 'Enter your Nefon server URL (e.g. https://sv41.example.com/nefon or http://127.0.0.1:8080) [http://127.0.0.1:8080]: ' 'http://127.0.0.1:8080' 0)"
     fi
   fi
-  # Verify existing DEEPSEEK_API_KEY actually authenticates against BASE_URL_IN (avoid reusing a stale cloud key!)
+  # Live-check whether existing NEFON_API_KEY actually authenticates against BASE_URL_IN
   if [ -z "$API_KEY_IN" ] && [ -n "$EXISTING_KEY_OK" ]; then
     KEY_WORKS="$("$VENV_DIR/bin/python" - "$BASE_URL_IN" <<'PY' 2>/dev/null || true
 import sys, urllib.request
 from nefon_skydive.dsh_config import normalize_base_url, read_dsh_credentials_refs
 base = normalize_base_url(sys.argv[1])
-key = read_dsh_credentials_refs().get("DEEPSEEK_API_KEY", "")
+key = read_dsh_credentials_refs().get("NEFON_API_KEY", "")
 if not key:
     sys.exit(0)
-req = urllib.request.Request(f"{base}/v1/models", headers={"Authorization": f"Bearer {key}", "User-Agent": "nefon-skydive/0.3"})
+req = urllib.request.Request(f"{base}/v1/models", headers={"Authorization": f"Bearer {key}", "User-Agent": "nefon-skydive/0.4"})
 try:
     with urllib.request.urlopen(req, timeout=6) as r:
         if r.status == 200:
@@ -168,12 +168,12 @@ except Exception:
 PY
 )"
     if [ "$KEY_WORKS" != "1" ]; then
-      echo "  -> Existing DEEPSEEK_API_KEY in ~/.dsh/.credentials.yaml did not authenticate against $BASE_URL_IN (401)."
+      echo "  -> Existing NEFON_API_KEY in ~/.dsh/.credentials.yaml did not authenticate against $BASE_URL_IN."
       EXISTING_KEY_OK=""
     fi
   fi
   if [ -z "$API_KEY_IN" ] && [ -z "$EXISTING_KEY_OK" ]; then
-    API_KEY_IN="$(prompt_input 'Enter your single API key (saved once in ~/.dsh/.credentials.yaml; press Enter to paste later in dsh Settings UI): ' '' 1)"
+    API_KEY_IN="$(prompt_input 'Enter your NEFON_API_KEY (saved once in ~/.dsh/.credentials.yaml; press Enter to paste later in dsh Settings -> Models -> Nefon): ' '' 1)"
   fi
 fi
 
@@ -221,9 +221,9 @@ DSH_HOME="$DSH_HOME_DIR" "$VENV_DIR/bin/nefon-skydive-doctor"
 set -e
 
 echo ""
-echo "================================================================="
-echo "  INSTALLATION COMPLETE! (Single Endpoint · Single Key · UI Toggle)"
-echo "================================================================="
+echo "==================================================================="
+echo "  INSTALLATION COMPLETE! (Nefon Provider · 2 Models · Skydive)"
+echo "==================================================================="
 if [ "$(uname -s)" = "Darwin" ]; then
   echo ""
   echo "macOS Permissions (one-time, required for Desktop Control):"
@@ -234,9 +234,12 @@ echo ""
 echo "How to use:"
 echo "  • Open DeepSeek Harness Web UI :  source $SHELL_RC && dsh web"
 echo "  • Or open DeepSeek Harness Desktop App (quit & reopen once with Cmd+Q)"
-echo "  • Edit your ONE API key/URL anytime inside dsh Settings -> Models -> DeepSeek API"
+echo "  • 2 Clean Models under 'Nefon' (separate from official DeepSeek API):"
+echo "      1) DeepSeek-V4.1-Flash          (Off / Low Auto-CoT / Medium / High / Max)"
+echo "      2) DeepSeek-V4.1-Flash Unbound  (Off / Low Auto-CoT / Medium / High / Max)"
+echo "  • Edit your Nefon URL or NEFON_API_KEY anytime in: dsh Settings -> Models -> Nefon"
 echo "    (Skydive automatically picks up changes live — zero extra config!)"
 echo "  • Toggle Skydive ON/OFF anytime:"
-echo "      - 1-click switch inside dsh UI (Plugins / MCP -> skydive), OR"
+echo "      - 1-click switch inside dsh UI (Plugins -> Connectors -> skydive), OR"
 echo "      - CLI: nefon-skydive-toggle off  |  nefon-skydive-toggle on  |  nefon-skydive-toggle status"
 echo ""
