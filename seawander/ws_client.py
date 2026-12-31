@@ -35,6 +35,7 @@ FRAME_CLIENT_CANCEL     = 0x02
 FRAME_CLIENT_RESET      = 0x03
 FRAME_CLIENT_PING       = 0x04
 FRAME_CLIENT_PRE_ENCODE = 0x05
+FRAME_CLIENT_INGEST     = 0x06
 FRAME_SERVER_ACTION     = 0x81
 FRAME_SERVER_ACK        = 0x82
 FRAME_SERVER_ERROR      = 0x83
@@ -289,6 +290,26 @@ class SeaWanderStreamClient:
         if len(resp_bytes) > 1:
             return json.loads(resp_bytes[1:].decode("utf-8"))
         return {"ok": True}
+
+    def ingest_frame(self, header: dict[str, Any], image_bytes: bytes) -> dict[str, Any]:
+        """Level-2 24 FPS Continuous Spatial Velocity Bank Ingest ([0x06]): runs outside gen_mtx_ (~8-14ms/frame!)."""
+        hdr_bytes = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if self._connected and self._sock is not None:
+            pkt = bytes([FRAME_CLIENT_INGEST]) + struct.pack("!I", len(hdr_bytes)) + hdr_bytes + image_bytes
+            self._send_ws_raw(0x02, pkt)
+            _, resp_bytes = self._recv_ws_message()
+            if len(resp_bytes) > 1:
+                return json.loads(resp_bytes[1:].decode("utf-8"))
+            return {"ok": True}
+        # Binary octet-stream HTTP fallback to /v1/seawander/video/ingest
+        url = f"{self.base_url}/v1/seawander/video/ingest"
+        body = struct.pack("!I", len(hdr_bytes)) + hdr_bytes + image_bytes
+        headers = {"Content-Type": "application/octet-stream", "User-Agent": "seawander/1.1"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        req = urllib.request.Request(url, data=body, headers=headers)
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8"))
 
     def step_frame(
         self,
