@@ -16,6 +16,7 @@ from .blender_session import SeaWanderBlenderSession
 from .desktop_session import create_default_backend
 from .dsh_config import resolve_connection
 from .dsh_setup import get_seawander_profile_status
+from .ws_client import SeaWanderStreamClient, derive_ws_url
 
 
 def _http_get_json(url: str, api_key: str = "", timeout_s: int = 8) -> tuple[bool, Any]:
@@ -94,6 +95,11 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
         srv["engine"] = health.get("engine")
         srv["model"] = health.get("model")
         srv["vision_enabled"] = health.get("vision_enabled")
+        srv["vision_resident"] = health.get("vision_resident")
+        srv["vision_delta_kv"] = health.get("vision_delta_kv")
+        srv["seawander_ws_port"] = health.get("seawander_ws_port")
+        srv["sw_frames_total"] = health.get("sw_frames_total")
+        srv["sw_delta_frames"] = health.get("sw_delta_frames")
         srv["features"] = health.get("features", [])
     else:
         srv["health_error"] = health
@@ -101,6 +107,20 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
         srv["models"] = [m.get("id") for m in models.get("data", []) if isinstance(m, dict)]
     else:
         srv["models_error"] = models
+
+    # 3b. Live Binary WebSocket ping (/v1/seawander/stream)
+    ws_info: dict[str, Any] = {"url": derive_ws_url(base), "ok": False}
+    try:
+        wsc = SeaWanderStreamClient(base, api_key, timeout_s=5.0)
+        if wsc.connect():
+            ws_info["ok"] = True
+            ws_info["ping_ms"] = round(wsc.ping(), 2)
+        else:
+            ws_info["error"] = "ws_upgrade_failed"
+        wsc.close()
+    except Exception as e:
+        ws_info["error"] = str(e)
+    srv["livestream_ws"] = ws_info
     report["nefon_server"] = srv
     return report
 
@@ -131,9 +151,19 @@ def main(argv: list[str] | None = None) -> int:
     if srv.get("health_ok"):
         feats = srv.get("features") or []
         p4v = "parallel_4gpu_vision" in feats
-        print(f"  Nefon /health    : OK (engine={srv.get('engine')}, model={srv.get('model')}, vision={srv.get('vision_enabled')}, 4gpu_vision={p4v})")
+        print(
+            f"  Nefon /health    : OK (engine={srv.get('engine')}, model={srv.get('model')}, "
+            f"vision={srv.get('vision_enabled')}, resident={srv.get('vision_resident')}, "
+            f"delta_kv={srv.get('vision_delta_kv')}, 4gpu_vision={p4v})"
+        )
     else:
         print(f"  Nefon /health    : FAIL ({srv.get('health_error')})")
+
+    ws = srv.get("livestream_ws") or {}
+    if ws.get("ok"):
+        print(f"  LiveStream WS    : OK ({ws.get('url')} | ping={ws.get('ping_ms')} ms)")
+    else:
+        print(f"  LiveStream WS    : FALLBACK HTTP ({ws.get('url')} | {ws.get('error')})")
 
     if srv.get("models"):
         print(f"  Nefon /v1/models : OK ({', '.join(srv['models'][:6])})")

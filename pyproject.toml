@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seawander"
-version = "0.7.0"
-description = "SeaWander — macOS Desktop + Web Browser Computer-Use Agent (CUA) engine & DeepSeek Harness (dsh) plugin for Nefon DeepSeek-V4.1-Flash"
+version = "1.0.0"
+description = "SeaWander v1.0 — Real-Time Skydive-Class macOS Desktop LiveStream + Web Browser + Blender 3D CUA engine & DeepSeek Harness (dsh) plugin for Nefon DeepSeek-V4.1-Flash"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

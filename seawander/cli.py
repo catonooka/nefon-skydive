@@ -12,6 +12,7 @@ from .blender_session import SeaWanderBlenderSession
 from .browser_session import SeaWanderBrowserSession
 from .desktop_agent import SeaWanderDesktopAgent
 from .desktop_session import SeaWanderDesktopSession
+from .live_daemon import SeaWanderLiveDaemon
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +20,11 @@ def main(argv: list[str] | None = None) -> int:
         description="SeaWander: Dual-Mode macOS Desktop + Web Browser CUA runner for Nefon DeepSeek-V4.1-Flash"
     )
     ap.add_argument("--desktop", action="store_true", help="Run in native macOS Desktop CUA mode (instead of Playwright web mode)")
+    ap.add_argument("--live", action="store_true", help="Run SeaWander LiveStream v1.0 (Binary WebSocket + 4-GPU Delta-ViT + Optical Flow + HUD + <10ms Barge-In)")
+    ap.add_argument("--guide", action="store_true", help="Skydive App Guidance mode (highlight targets on HUD without clicking; implies --live)")
+    ap.add_argument("--voice", action="store_true", help="Enable full-duplex voice steering & instant stop in --live mode")
+    ap.add_argument("--no-hud", action="store_true", help="Disable the transparent 60 FPS macOS HUD overlay in --live mode")
+    ap.add_argument("--fps", type=float, default=15.0, help="Local capture FPS for Optical Flow tracker in --live mode (default 15.0)")
     ap.add_argument("--blender", action="store_true", help="Run in SeaWander Blender 3D Image-to-3D + Rig + Animation mode")
     ap.add_argument("--ref-image", default="", help="Reference 2D anime/character image path (for --blender mode)")
     ap.add_argument("--work-dir", default="", help="Workspace/output directory (for --blender mode)")
@@ -71,6 +77,35 @@ def main(argv: list[str] | None = None) -> int:
             print(f"STRIP : {bres.anim_strip_path}")
             print(f"MP4   : {bres.mp4_path}")
         return 0 if bres.ok else 1
+
+    if args.live or args.guide:
+        daemon = SeaWanderLiveDaemon(
+            base_url=args.base_url,
+            target_fps=args.fps,
+            enable_hud=not args.no_hud,
+            enable_barge_in=not args.guide,
+            enable_voice=args.voice,
+            detail=args.s1_detail,
+        )
+        lres = daemon.run(
+            goal=args.goal,
+            target_app=args.app or None,
+            max_steps=args.max_steps,
+            allow_destructive=args.allow_destructive,
+            guidance_only=args.guide,
+        )
+        if args.json:
+            print(json.dumps(lres.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            print(
+                f"STATUS: {lres.status} | steps={lres.steps} | actions={lres.total_actions} "
+                f"({lres.actions_per_min:.0f} act/min) | wall={lres.total_wall_s:.2f}s | "
+                f"avg_step={lres.avg_step_ms:.0f}ms | kf={lres.keyframes} delta={lres.delta_frames} s2={lres.s2_escalations} | transport={lres.transport}"
+            )
+            if lres.overlays:
+                print(f"OVERLAYS: {lres.overlays}")
+            print(f"ANSWER:\n{lres.final_answer}")
+        return 0 if lres.status == "done" else 1
 
     if args.desktop:
         dsess = SeaWanderDesktopSession(artifact_dir=args.artifacts or None)

@@ -42,19 +42,27 @@ from seawander.blender_session import SeaWanderBlenderSession
 from seawander.browser_session import Observation, SeaWanderBrowserSession
 from seawander.desktop_agent import SeaWanderDesktopAgent
 from seawander.desktop_session import DesktopBackend, DesktopObservation, SeaWanderDesktopSession
+from seawander.dsh_config import resolve_connection
+from seawander.live_daemon import SeaWanderLiveDaemon
+from seawander.ws_client import SeaWanderStreamClient
 
 
-SERVER_INFO = {"name": "seawander", "version": "0.7.0"}
+SERVER_INFO = {"name": "seawander", "version": "1.0.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
-    "You have access to `seawander` — a high-speed tri-mode Computer-Use Agent (CUA) engine combining:\n"
-    "1) **Native macOS Desktop Control:**\n"
-    "   - **`desktop_run_task` (PREFERRED for any 2+ step macOS workflow!):** Delegates the entire UI workflow "
-    "(open app, click, type, verify) in ONE tool call to SeaWander's ultra-fast internal Two-Brain S1/S2 vision loop "
-    "(3–5x faster than calling observe/act turn-by-turn, even when your main chat is on High/Max effort!).\n"
+    "You have access to `seawander` v1.0.0 — a real-time Skydive-class Computer-Use Agent (CUA) engine combining:\n"
+    "1) **Real-Time LiveStream macOS Desktop Control (`desktop_live_task`, `desktop_guide`, `desktop_run_task`):**\n"
+    "   - **`desktop_live_task` (PREFERRED for fast interactive macOS workflows!):** Streams live screen frames at 15–30 FPS "
+    "over persistent Binary WebSocket (`/v1/seawander/stream`) into Nefon's 4-GPU Resident BF16 Delta-ViT (~12ms warm) + "
+    "Causal Video KV Tube + 1-Pass Jev-CUA Gate + Compact Action Bytecode (CAB) MPC chunking, with 60 FPS Skydive HUD, "
+    "Safety Gate, and <10ms hardware human Barge-In.\n"
+    "   - **`desktop_guide`**: Skydive-style App Guidance mode — highlights target buttons on screen via the transparent HUD "
+    "without clicking, guiding the user step-by-step.\n"
+    "   - **`desktop_run_task`**: Two-Brain S1/S2 macOS desktop agent (supports `live_stream=true` or classic JSON-loop fallback).\n"
     "   - `desktop_apps`, `desktop_observe`, `desktop_act`: Low-level single-step tools with Retina Set-of-Mark "
     "badges `[1], [2]...`, Background `AXPress` (no mouse hijack), and Safety Gate on destructive actions.\n"
+    "   - **`jev_decide`**: Native 1-pass exact-label logit probability & Shannon entropy classifier via Nefon `POST /v1/decide` (0 decode steps).\n"
     "2) **Web Browser Automation (Playwright, Shadow DOM + Iframe + Canvas + Multi-Tab):**\n"
     "   - **`run_task` (PREFERRED for any multi-step web task!):** Delegates navigation, clicking, form-filling, "
     "pagination, Shadow DOM, iframes, canvas clicks, multi-tab flows, and completion validation in ONE fast tool call.\n"
@@ -66,8 +74,8 @@ SERVER_INSTRUCTIONS = (
     "   - **`blender_skills`**: Progressive-disclosure loader for SeaWander's 6 modular Blender `SKILL.md` guides.\n"
     "   - **`blender_qa_gate`**: Strict BlenderGym-style quantitative fidelity gate (Silhouette IoU, Aspect Error, CIELAB Color Delta-E + visual diff overlay).\n"
     "   - **`blender_run_task` / `blender_exec` / `blender_render_views`**: Closed-loop Blender 4.2+ scene building, toon lookdev, texture-swap blinking, animation & H.264 MP4 rendering on CPU Cycles (zero VRAM contention) or live Blender GUI.\n"
-    "PERFORMANCE RULE: Whenever a user asks to operate an app, browse across 2+ UI steps, or model/animate in Blender, ALWAYS "
-    "prefer ONE `desktop_run_task`, ONE `run_task`, or ONE `blender_run_task` call instead of chaining slow turn-by-turn calls."
+    "PERFORMANCE RULE: Whenever a user asks to operate a macOS app, browse across 2+ UI steps, or model/animate in Blender, ALWAYS "
+    "prefer ONE `desktop_live_task` (or `desktop_run_task`), ONE `run_task`, or ONE `blender_run_task` call instead of chaining slow turn-by-turn calls."
 )
 
 
@@ -154,8 +162,8 @@ TOOLS = [
     {
         "name": "desktop_run_task",
         "description": (
-            "Run an autonomous SeaWander Two-Brain macOS Desktop workflow using Nefon DeepSeek-V4.1-Flash "
-            "(S1 Fast Actor ~409ms vision + S2 Deliberate Planner/Recovery/Validator) with Safety Gate protection."
+            "Run an autonomous SeaWander macOS Desktop workflow using Nefon DeepSeek-V4.1-Flash "
+            "(supports real-time LiveStream WebSocket Delta-ViT mode via live_stream=true or classic Two-Brain S1/S2 loop) with Safety Gate protection."
         ),
         "inputSchema": {
             "type": "object",
@@ -164,8 +172,69 @@ TOOLS = [
                 "target_app": {"type": "string", "description": "Optional macOS app name to focus/open before starting (e.g. 'Safari', 'Notes', 'Finder', 'Google Chrome')."},
                 "max_steps": {"type": "integer", "description": "Maximum steps (default 14)."},
                 "allow_destructive": {"type": "boolean", "description": "Allow destructive clicks without pausing (default false)."},
+                "live_stream": {"type": "boolean", "description": "Route through SeaWander LiveStream v1.0 Binary WebSocket + 4-GPU Delta-ViT + HUD daemon (default false)."},
             },
             "required": ["goal"],
+        },
+    },
+    {
+        "name": "desktop_live_task",
+        "description": (
+            "Run SeaWander LiveStream v1.0 — real-time Skydive-speed macOS Desktop CUA over persistent Binary WebSocket "
+            "(/v1/seawander/stream), 4-GPU Resident BF16 Delta-ViT, 15-30 FPS Optical Flow, 1-Pass Jev-CUA Gate, "
+            "CAB MPC Action Chunking, 60 FPS transparent Skydive HUD, Safety Gate, and <10ms hardware Barge-In."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "goal": {"type": "string", "description": "Detailed desktop task objective."},
+                "target_app": {"type": "string", "description": "Optional macOS app name to open/focus before starting."},
+                "max_steps": {"type": "integer", "description": "Maximum streaming steps (default 24)."},
+                "allow_destructive": {"type": "boolean", "description": "Allow destructive actions without pausing (default false)."},
+                "enable_hud": {"type": "boolean", "description": "Show 60 FPS transparent Skydive overlay HUD on macOS (default true)."},
+                "enable_voice": {"type": "boolean", "description": "Enable full-duplex voice steering & instant stop (default false)."},
+                "target_fps": {"type": "number", "description": "Local in-memory capture rate for optical flow tracker (default 15.0)."},
+            },
+            "required": ["goal"],
+        },
+    },
+    {
+        "name": "desktop_guide",
+        "description": (
+            "Skydive-style App Guidance mode: visually analyzes the screen over LiveStream and draws a glowing HUD "
+            "ring + tooltip over the target control without clicking, guiding the human user step-by-step."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "goal": {"type": "string", "description": "What to guide the user to find or click (e.g. 'Show me where Dark Mode is in Settings')."},
+                "target_app": {"type": "string", "description": "Optional macOS app name to focus first."},
+                "enable_hud": {"type": "boolean", "description": "Draw visual highlight overlay on macOS (default true)."},
+            },
+            "required": ["goal"],
+        },
+    },
+    {
+        "name": "jev_decide",
+        "description": (
+            "Run Nefon's native 1-pass exact-label logit evaluator (`POST /v1/decide`, 0 decode steps!) to score a set of "
+            "discrete choices with exact softmax probabilities and Shannon entropy (for fast UI routing, verification, or safety checks)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "Prompt text for the 1-pass decision."},
+                "candidates": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {"type": "string"},
+                    "description": "Discrete candidate labels (e.g. ['YES', 'NO'] or ['C', 'W', 'D', '?']).",
+                },
+                "system_prompt": {"type": "string", "description": "Optional system instruction."},
+                "temperature": {"type": "number", "description": "Softmax temperature (default 1.0)."},
+                "entropy_threshold": {"type": "number", "description": "Shannon entropy threshold in nats for S2 escalation flag (default 0.78)."},
+            },
+            "required": ["prompt", "candidates"],
         },
     },
     # ---- Web Browser Engine (Playwright) ----
@@ -446,6 +515,20 @@ class SeaWanderMcpServer:
                 return self._desktop_blocks(obs, prefix=prefix), is_blocked
 
             if name == "desktop_run_task":
+                if bool(args.get("live_stream", False)):
+                    daemon = SeaWanderLiveDaemon(
+                        backend=self.desktop.backend,
+                        enable_hud=_env_flag("SEAWANDER_HUD", True),
+                        enable_barge_in=_env_flag("SEAWANDER_BARGE_IN", True),
+                    )
+                    lres = daemon.run(
+                        goal=str(args["goal"]),
+                        target_app=args.get("target_app") or None,
+                        max_steps=int(args.get("max_steps") or 24),
+                        allow_destructive=bool(args.get("allow_destructive", False)),
+                    )
+                    return [{"type": "text", "text": json.dumps(lres.to_dict(), ensure_ascii=False, indent=2)}], lres.status == "error"
+
                 # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
                 cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
                 agent = SeaWanderDesktopAgent(self.desktop, cfg)
@@ -485,6 +568,52 @@ class SeaWanderMcpServer:
                         }
                     )
                 return blocks, res.status == "error"
+
+            if name == "desktop_live_task":
+                daemon = SeaWanderLiveDaemon(
+                    backend=self.desktop.backend,
+                    target_fps=float(args.get("target_fps") or 15.0),
+                    enable_hud=bool(args.get("enable_hud", True)),
+                    enable_barge_in=_env_flag("SEAWANDER_BARGE_IN", True),
+                    enable_voice=bool(args.get("enable_voice", False)),
+                )
+                lres = daemon.run(
+                    goal=str(args["goal"]),
+                    target_app=args.get("target_app") or None,
+                    max_steps=int(args.get("max_steps") or 24),
+                    allow_destructive=bool(args.get("allow_destructive", False)),
+                )
+                return [{"type": "text", "text": json.dumps(lres.to_dict(), ensure_ascii=False, indent=2)}], lres.status == "error"
+
+            if name == "desktop_guide":
+                daemon = SeaWanderLiveDaemon(
+                    backend=self.desktop.backend,
+                    enable_hud=bool(args.get("enable_hud", True)),
+                    enable_barge_in=False,
+                )
+                gres = daemon.run(
+                    goal=str(args["goal"]),
+                    target_app=args.get("target_app") or None,
+                    max_steps=6,
+                    guidance_only=True,
+                )
+                return [{"type": "text", "text": json.dumps(gres.to_dict(), ensure_ascii=False, indent=2)}], gres.status == "error"
+
+            if name == "jev_decide":
+                conn = resolve_connection()
+                sc = SeaWanderStreamClient(conn.base_url, conn.api_key)
+                msgs: list[dict[str, Any]] = []
+                if args.get("system_prompt"):
+                    msgs.append({"role": "system", "content": str(args["system_prompt"])})
+                msgs.append({"role": "user", "content": str(args["prompt"])})
+                cands = [str(c) for c in (args.get("candidates") or [])]
+                dec = sc.decide(
+                    msgs,
+                    cands,
+                    temperature=float(args.get("temperature") or 1.0),
+                    entropy_threshold=float(args.get("entropy_threshold") or 0.78),
+                )
+                return [{"type": "text", "text": json.dumps(dec, ensure_ascii=False, indent=2)}], False
 
             # ---- Web Browser tools ----
             if name == "navigate":

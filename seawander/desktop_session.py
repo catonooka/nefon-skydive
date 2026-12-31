@@ -405,7 +405,17 @@ class MacOSDesktopBackend(DesktopBackend):
 
     def capture_screen(self, app_name: str | None = None) -> tuple[Image.Image, tuple[int, int], float]:
         lw, lh = self.get_logical_screen_size()
-        # Use native macOS `screencapture -x -t png` (reliable across Retina + multi-monitor + Spaces)
+        # Fast zero-subprocess in-memory Quartz capture (~8ms vs ~250ms screencapture CLI!)
+        if self._has_quartz():
+            try:
+                from .video_stream import capture_macos_in_memory
+                rgb, (qlw, qlh), _ = capture_macos_in_memory(max_width=0)
+                img = Image.fromarray(rgb, mode="RGB")
+                retina_scale = float(img.width) / float(max(1, qlw))
+                return img, (qlw, qlh), retina_scale
+            except Exception:
+                pass
+        # Fallback: native macOS `screencapture -x -t png`
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
             tmp_path = tf.name
         try:
@@ -729,33 +739,37 @@ class MacOSDesktopBackend(DesktopBackend):
             up_t = Quartz.kCGEventLeftMouseUp
             btn_const = Quartz.kCGMouseButtonLeft
 
-        mv = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventMouseMoved, pt, btn_const)
+        from .barge_in import tag_synthetic_cgevent
+
+        mv = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventMouseMoved, pt, btn_const))
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, mv)
-        time.sleep(0.025)
+        time.sleep(0.015)
         for c in range(1, max(1, clicks) + 1):
-            ev_down = Quartz.CGEventCreateMouseEvent(None, down_t, pt, btn_const)
-            ev_up = Quartz.CGEventCreateMouseEvent(None, up_t, pt, btn_const)
+            ev_down = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, down_t, pt, btn_const))
+            ev_up = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, up_t, pt, btn_const))
             Quartz.CGEventSetIntegerValueField(ev_down, Quartz.kCGMouseEventClickState, c)
             Quartz.CGEventSetIntegerValueField(ev_up, Quartz.kCGMouseEventClickState, c)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_down)
-            time.sleep(0.02)
+            time.sleep(0.015)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
-            time.sleep(0.03)
+            time.sleep(0.02)
 
     def mouse_drag(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300) -> None:
         if not self._has_quartz():
             raise RuntimeError("Quartz framework not available for mouse_drag")
         Quartz = self._m["Quartz"]
+        from .barge_in import tag_synthetic_cgevent
+
         steps = max(6, min(30, duration_ms // 20))
         btn = Quartz.kCGMouseButtonLeft
         Quartz.CGEventPost(
             Quartz.kCGHIDEventTap,
-            Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventMouseMoved, (float(x1), float(y1)), btn),
+            tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventMouseMoved, (float(x1), float(y1)), btn)),
         )
-        time.sleep(0.03)
+        time.sleep(0.02)
         Quartz.CGEventPost(
             Quartz.kCGHIDEventTap,
-            Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDown, (float(x1), float(y1)), btn),
+            tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDown, (float(x1), float(y1)), btn)),
         )
         for i in range(1, steps + 1):
             t = i / steps
@@ -763,24 +777,29 @@ class MacOSDesktopBackend(DesktopBackend):
             py = y1 + (y2 - y1) * t
             Quartz.CGEventPost(
                 Quartz.kCGHIDEventTap,
-                Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDragged, (float(px), float(py)), btn),
+                tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDragged, (float(px), float(py)), btn)),
             )
             time.sleep(max(0.008, (duration_ms / 1000.0) / steps))
         Quartz.CGEventPost(
             Quartz.kCGHIDEventTap,
-            Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseUp, (float(x2), float(y2)), btn),
+            tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseUp, (float(x2), float(y2)), btn)),
         )
 
     def mouse_scroll(self, direction: str, amount: int = 5, x: int | None = None, y: int | None = None) -> None:
         if not self._has_quartz():
             raise RuntimeError("Quartz framework not available for mouse_scroll")
         Quartz = self._m["Quartz"]
+        from .barge_in import tag_synthetic_cgevent
+
         if x is not None and y is not None:
-            mv = Quartz.CGEventCreateMouseEvent(
-                None, Quartz.kCGEventMouseMoved, (float(x), float(y)), Quartz.kCGMouseButtonLeft
+            mv = tag_synthetic_cgevent(
+                Quartz,
+                Quartz.CGEventCreateMouseEvent(
+                    None, Quartz.kCGEventMouseMoved, (float(x), float(y)), Quartz.kCGMouseButtonLeft
+                ),
             )
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, mv)
-            time.sleep(0.02)
+            time.sleep(0.015)
         dy, dx = 0, 0
         amt = max(1, min(40, int(amount)))
         if direction == "down":
@@ -791,13 +810,15 @@ class MacOSDesktopBackend(DesktopBackend):
             dx = -amt
         elif direction == "left":
             dx = amt
-        ev = Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitLine, 2, dy, dx)
+        ev = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateScrollWheelEvent(None, Quartz.kCGScrollEventUnitLine, 2, dy, dx))
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def type_unicode(self, text: str) -> None:
         if not self._has_quartz():
             raise RuntimeError("Quartz framework not available for type_unicode")
         Quartz = self._m["Quartz"]
+        from .barge_in import tag_synthetic_cgevent
+
         # Send in small chunks via CGEventKeyboardSetUnicodeString (handles full UTF-8 / Vietnamese!)
         for ch in text:
             if ch == "\n":
@@ -808,13 +829,13 @@ class MacOSDesktopBackend(DesktopBackend):
                 continue
             utf16 = ch.encode("utf-16-le")
             u_len = len(utf16) // 2
-            ev_down = Quartz.CGEventCreateKeyboardEvent(None, 0, True)
-            ev_up = Quartz.CGEventCreateKeyboardEvent(None, 0, False)
+            ev_down = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, 0, True))
+            ev_up = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, 0, False))
             Quartz.CGEventKeyboardSetUnicodeString(ev_down, u_len, ch)
             Quartz.CGEventKeyboardSetUnicodeString(ev_up, u_len, ch)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_down)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
-            time.sleep(0.008)
+            time.sleep(0.006)
 
     def press_hotkey(self, keys: list[str]) -> None:
         if not self._has_quartz():
@@ -843,13 +864,15 @@ class MacOSDesktopBackend(DesktopBackend):
         if keycode is None:
             raise ValueError(f"Unsupported key in macOS hotkey: {main_key!r}")
 
-        ev_down = Quartz.CGEventCreateKeyboardEvent(None, keycode, True)
-        ev_up = Quartz.CGEventCreateKeyboardEvent(None, keycode, False)
+        from .barge_in import tag_synthetic_cgevent
+
+        ev_down = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, keycode, True))
+        ev_up = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, keycode, False))
         if flags:
             Quartz.CGEventSetFlags(ev_down, flags)
             Quartz.CGEventSetFlags(ev_up, flags)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_down)
-        time.sleep(0.02)
+        time.sleep(0.015)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
 
     def open_or_focus_app(self, app_name: str) -> str:

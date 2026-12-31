@@ -1,3 +1,3 @@
-"""SeaWander — Tri-Mode Computer-Use Agent (macOS Desktop + Web + Blender 3D Neural/Skill Pipeline)."""
+"""SeaWander v1.0.0 — Real-Time Skydive-Class Computer-Use Agent (LiveStream Desktop + Web + Blender 3D)."""
 
-__version__ = "0.7.0"
+__version__ = "1.0.0"
