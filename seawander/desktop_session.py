@@ -490,11 +490,32 @@ class MacOSDesktopBackend(DesktopBackend):
         ws = AppKit.NSWorkspace.sharedWorkspace()
         if target_app:
             low = target_app.strip().lower()
-            for app in ws.runningApplications():
-                name = str(app.localizedName() or "")
-                bid = str(app.bundleIdentifier() or "")
-                if low == name.lower() or low in name.lower() or low == bid.lower():
-                    return (name, bid, int(app.processIdentifier()))
+            apps = list(ws.runningApplications())
+            # Priority 1: Exact name/bundle match on Regular GUI apps (activationPolicy == 0)
+            # Prevents e.g. target_app="X" from matching background "ViewBridgeAuxiliary"!
+            for policy_only in (True, False):
+                for app in apps:
+                    try:
+                        if policy_only and int(app.activationPolicy()) != 0:
+                            continue
+                    except Exception:
+                        continue
+                    name = str(app.localizedName() or "")
+                    bid = str(app.bundleIdentifier() or "")
+                    if low == name.lower() or low == bid.lower():
+                        return (name, bid, int(app.processIdentifier()))
+            # Priority 2: Substring match on Regular GUI apps first, then any app
+            for policy_only in (True, False):
+                for app in apps:
+                    try:
+                        if policy_only and int(app.activationPolicy()) != 0:
+                            continue
+                    except Exception:
+                        continue
+                    name = str(app.localizedName() or "")
+                    bid = str(app.bundleIdentifier() or "")
+                    if low in name.lower() or low in bid.lower():
+                        return (name, bid, int(app.processIdentifier()))
         front = ws.frontmostApplication()
         if front is not None:
             return (
@@ -740,13 +761,131 @@ class MacOSDesktopBackend(DesktopBackend):
             el.id = idx
         return elements, dialogs
 
+    def _enable_web_ax(self, app_el: Any) -> None:
+        AS = self._m["AS"]
+        for attr in ("AXEnhancedUserInterface", "AXManualAccessibility"):
+            try:
+                AS.AXUIElementSetAttributeValue(app_el, attr, True)
+            except Exception:
+                pass
+
+    def _find_web_area(self, root: Any, max_depth: int = 16) -> Any:
+        q: list[tuple[Any, int]] = [(root, 0)]
+        vis = 0
+        while q and vis < 300:
+            node, d = q.pop(0)
+            vis += 1
+            if str(self._ax_attr(node, "AXRole") or "") == "AXWebArea":
+                return node
+            if d < max_depth:
+                ch = self._ax_attr(node, "AXChildren")
+                if ch:
+                    for c in list(ch)[:40]:
+                        q.append((c, d + 1))
+        return None
+
+    def get_web_area_url(self, target_app: str | None = None) -> str:
+        if not self._has_ax():
+            return ""
+        AS = self._m["AS"]
+        if not AS.AXIsProcessTrusted():
+            return ""
+        _, _, pid = self._find_app_pid(target_app)
+        if pid <= 0:
+            return ""
+        app_el = AS.AXUIElementCreateApplication(pid)
+        self._enable_web_ax(app_el)
+        win = self._ax_attr(app_el, "AXFocusedWindow") or self._ax_attr(app_el, "AXMainWindow")
+        if win is None:
+            wins = self._ax_attr(app_el, "AXWindows") or []
+            win = wins[0] if wins else None
+        if win is None:
+            return ""
+        wa = self._find_web_area(win)
+        return str(self._ax_attr(wa, "AXURL") or "") if wa is not None else ""
+
+    def get_window_center(self, target_app: str | None = None) -> tuple[int, int]:
+        lw, lh = self.get_logical_screen_size()
+        if not self._has_ax():
+            return (lw // 2, lh // 2)
+        AS = self._m["AS"]
+        if not AS.AXIsProcessTrusted():
+            return (lw // 2, lh // 2)
+        _, _, pid = self._find_app_pid(target_app)
+        if pid <= 0:
+            return (lw // 2, lh // 2)
+        app_el = AS.AXUIElementCreateApplication(pid)
+        win = self._ax_attr(app_el, "AXFocusedWindow") or self._ax_attr(app_el, "AXMainWindow")
+        if win is None:
+            wins = self._ax_attr(app_el, "AXWindows") or []
+            win = wins[0] if wins else None
+        if win is not None:
+            rect = self._ax_rect(win)
+            if rect is not None:
+                x, y, w, h = rect
+                return (max(10, min(lw - 10, x + w // 2)), max(10, min(lh - 10, y + h // 2)))
+        return (lw // 2, lh // 2)
+
+    def ax_press_web_element(
+        self,
+        target_app: str | None,
+        label_exact: str,
+        roles: tuple[str, ...] = ("AXLink", "AXButton"),
+        timeout_s: float = 0.8,
+    ) -> bool:
+        """Read-only navigation helper: presses a matching AXLink/AXButton (e.g. 'Profile' or 'Show more') inside an app's AXWebArea."""
+        if not self._has_ax():
+            return False
+        AS = self._m["AS"]
+        if not AS.AXIsProcessTrusted():
+            return False
+        _, _, pid = self._find_app_pid(target_app)
+        if pid <= 0:
+            return False
+        app_el = AS.AXUIElementCreateApplication(pid)
+        self._enable_web_ax(app_el)
+        win = self._ax_attr(app_el, "AXFocusedWindow") or self._ax_attr(app_el, "AXMainWindow")
+        if win is None:
+            wins = self._ax_attr(app_el, "AXWindows") or []
+            win = wins[0] if wins else None
+        if win is None:
+            return False
+        root = self._find_web_area(win) or win
+        want = label_exact.strip().lower()
+        deadline = time.perf_counter() + timeout_s
+        stack: list[tuple[Any, int]] = [(root, 0)]
+        visited = 0
+        while stack and visited < 2200 and time.perf_counter() < deadline:
+            node, d = stack.pop()
+            visited += 1
+            role = str(self._ax_attr(node, "AXRole") or "")
+            if role in roles:
+                for attr in ("AXTitle", "AXDescription", "AXValue"):
+                    val = _strip_bidi(str(self._ax_attr(node, attr) or "")).strip().lower()
+                    if val == want:
+                        err = AS.AXUIElementPerformAction(node, "AXPress")
+                        if err == 0:
+                            return True
+                        rect = self._ax_rect(node)
+                        if rect is not None:
+                            x, y, w, h = rect
+                            self.mouse_click(x + w // 2, y + h // 2)
+                            return True
+                        return False
+            if d < 35:
+                ch = self._ax_attr(node, "AXChildren")
+                if ch:
+                    for c in reversed(list(ch)[:60]):
+                        stack.append((c, d + 1))
+        return False
+
     def harvest_reading_blocks(
         self,
         target_app: str | None = None,
         max_blocks: int = 40,
-        timeout_s: float = 0.65,
+        timeout_s: float = 0.85,
     ) -> list[str]:
-        """v1.2 AX Content Harvester: extracts readable post/article blocks (Chrome / X.app / Safari / Notes)
+        """v1.2 AX Content Harvester: extracts cohesive post/article blocks (Chrome / X.app / Safari / Notes)
         directly from macOS Accessibility Tree for server-side O(1) EpisodicReadingNotebook deduplication."""
         if not self._has_ax():
             return []
@@ -757,15 +896,110 @@ class MacOSDesktopBackend(DesktopBackend):
         if pid <= 0:
             return []
         app_el = AS.AXUIElementCreateApplication(pid)
+        self._enable_web_ax(app_el)
         win = self._ax_attr(app_el, "AXFocusedWindow") or self._ax_attr(app_el, "AXMainWindow")
+        if win is None:
+            wins = self._ax_attr(app_el, "AXWindows") or []
+            win = wins[0] if wins else None
         if win is None:
             return []
 
         deadline = time.perf_counter() + timeout_s
-        queue: list[tuple[Any, int]] = [(win, 0)]
         blocks: list[str] = []
         seen: set[str] = set()
-        # Group adjacent AXStaticText siblings inside the same AXGroup/AXList/AXArticle container
+
+        # Fast-path for Chromium/Safari web apps (X.com, Reddit, Substack, Docs):
+        # Scope to AXLandmarkMain (excludes right-sidebar 'Who to follow' / 'Trending' / 'Today's News'!)
+        # and aggregate each AXDocumentArticle (<article>) into ONE complete cohesive post block!
+        web_area = self._find_web_area(win)
+        if web_area is not None:
+            def _find_landmark_main(root_node: Any) -> Any:
+                q_m: list[tuple[Any, int]] = [(root_node, 0)]
+                vis_m = 0
+                while q_m and vis_m < 800 and time.perf_counter() < deadline:
+                    nm, dm = q_m.pop(0)
+                    vis_m += 1
+                    subm = str(self._ax_attr(nm, "AXSubrole") or "")
+                    if subm == "AXLandmarkMain":
+                        return nm
+                    if dm < 20:
+                        chm = self._ax_attr(nm, "AXChildren")
+                        if chm:
+                            for cm in list(chm)[:40]:
+                                q_m.append((cm, dm + 1))
+                return None
+
+            search_root = _find_landmark_main(web_area) or web_area
+            win_rect = self._ax_rect(win)
+            sidebar_x_cutoff = (win_rect[0] + int(win_rect[2] * 0.68)) if win_rect else 99999
+
+            def _collect_article_text(art_node: Any) -> tuple[str, bool]:
+                parts: list[str] = []
+                has_post_actions = False
+                st: list[tuple[Any, int]] = [(art_node, 0)]
+                sub_vis = 0
+                while st and sub_vis < 450 and time.perf_counter() < deadline:
+                    n2, d2 = st.pop()
+                    sub_vis += 1
+                    r2 = str(self._ax_attr(n2, "AXRole") or "")
+                    if r2 == "AXStaticText":
+                        v = _strip_bidi(str(self._ax_attr(n2, "AXValue") or "")).strip()
+                        if v:
+                            parts.append(v)
+                    elif r2 == "AXButton":
+                        desc = _strip_bidi(
+                            str(self._ax_attr(n2, "AXDescription") or self._ax_attr(n2, "AXTitle") or "")
+                        ).strip()
+                        low_d = desc.lower()
+                        if desc and any(
+                            k in low_d for k in ("like", "repost", "reply", "replies", "view", "bookmark")
+                        ):
+                            has_post_actions = True
+                            parts.append(f"[{desc}]")
+                    elif r2 == "AXLink":
+                        desc = _strip_bidi(str(self._ax_attr(n2, "AXDescription") or "")).strip()
+                        if desc and ("views" in desc.lower() or "analytics" in desc.lower()):
+                            has_post_actions = True
+                            parts.append(f"[{desc}]")
+                    if d2 < 32:
+                        ch2 = self._ax_attr(n2, "AXChildren")
+                        if ch2:
+                            for c2 in reversed(list(ch2)[:80]):
+                                st.append((c2, d2 + 1))
+                return " ".join(parts).strip(), has_post_actions
+
+            stack: list[tuple[Any, int]] = [(search_root, 0)]
+            visited = 0
+            while stack and visited < 3500 and len(blocks) < max_blocks and time.perf_counter() < deadline:
+                node, d = stack.pop()
+                visited += 1
+                role = str(self._ax_attr(node, "AXRole") or "")
+                sub = str(self._ax_attr(node, "AXSubrole") or "")
+                if sub in ("AXLandmarkComplementary", "AXLandmarkNavigation"):
+                    continue
+                if sub in ("AXDocumentArticle", "AXArticle") or role == "AXArticle":
+                    nrect = self._ax_rect(node)
+                    if nrect is not None and nrect[0] >= sidebar_x_cutoff:
+                        continue
+                    txt, has_post_actions = _collect_article_text(node)
+                    # Skip inline 'Who to follow' / ad cards that lack post actions
+                    if len(txt) >= 24 and txt not in seen:
+                        if has_post_actions or (
+                            "Follow @" not in txt and "Subscribe" not in txt[:60] and "Promoted" not in txt[:40]
+                        ):
+                            seen.add(txt)
+                            blocks.append(txt[:1600])
+                    continue
+                if d < 45:
+                    ch = self._ax_attr(node, "AXChildren")
+                    if ch:
+                        for c in reversed(list(ch)[:80]):
+                            stack.append((c, d + 1))
+            if blocks:
+                return blocks
+
+        # Fallback for native macOS apps (Notes, Pages, Mail, non-article web pages)
+        queue: list[tuple[Any, int]] = [(web_area or win, 0)]
         visited = 0
         while queue and visited < 1800 and len(blocks) < max_blocks and time.perf_counter() < deadline:
             node, depth = queue.pop(0)
@@ -774,14 +1008,11 @@ class MacOSDesktopBackend(DesktopBackend):
             subrole = str(self._ax_attr(node, "AXSubrole") or "")
             if role in ("AXMenuBar", "AXToolbar", "AXTabGroup"):
                 continue
-
-            # If this is an article/group container inside a web page, try aggregating its descendant static text!
             if role == "AXGroup" and subrole in ("AXLandmarkMain", "AXDocumentArticle", "AXArticle", "") and depth >= 3:
                 desc = _strip_bidi(str(self._ax_attr(node, "AXDescription") or self._ax_attr(node, "AXTitle") or ""))
                 if len(desc) >= 28 and desc not in seen:
                     seen.add(desc)
                     blocks.append(desc[:1400])
-
             if role in ("AXStaticText", "AXTextArea"):
                 raw = self._ax_attr(node, "AXValue") or self._ax_attr(node, "AXTitle") or self._ax_attr(node, "AXDescription")
                 if raw is not None and not isinstance(raw, (list, dict)):
@@ -789,8 +1020,7 @@ class MacOSDesktopBackend(DesktopBackend):
                     if len(txt) >= 24 and txt not in seen:
                         seen.add(txt)
                         blocks.append(txt[:1400])
-
-            if depth < 16:
+            if depth < 24:
                 ch = self._ax_attr(node, "AXChildren")
                 if ch:
                     for c in list(ch)[:60]:
@@ -1011,18 +1241,31 @@ class MacOSDesktopBackend(DesktopBackend):
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
 
     def open_or_focus_app(self, app_name: str) -> str:
-        # Try NSWorkspace activation first for already-running apps, fallback to `open -a`
+        # Try NSWorkspace activation first for already-running apps (using exact-match + GUI priority!)
         if "AppKit" in self._m:
             AppKit = self._m["AppKit"]
             ws = AppKit.NSWorkspace.sharedWorkspace()
-            low = app_name.strip().lower()
-            for app in ws.runningApplications():
-                name = str(app.localizedName() or "")
-                bid = str(app.bundleIdentifier() or "")
-                if low == name.lower() or low in name.lower() or low == bid.lower():
-                    app.activateWithOptions_(AppKit.NSApplicationActivateIgnoringOtherApps)
-                    time.sleep(0.25)
-                    return f"focused:{name}"
+            matched_name, _, pid = self._find_app_pid(app_name)
+            if pid > 0:
+                for app in ws.runningApplications():
+                    if int(app.processIdentifier()) == pid:
+                        app.unhide()
+                        app.activateWithOptions_(AppKit.NSApplicationActivateIgnoringOtherApps)
+                        # Also un-minimize & raise the app's main window if minimized in the Dock!
+                        if self._has_ax():
+                            try:
+                                AS = self._m["AS"]
+                                app_el = AS.AXUIElementCreateApplication(pid)
+                                wins = self._ax_attr(app_el, "AXWindows") or []
+                                if wins:
+                                    w0 = wins[0]
+                                    if bool(self._ax_attr(w0, "AXMinimized")):
+                                        AS.AXUIElementSetAttributeValue(w0, "AXMinimized", False)
+                                    AS.AXUIElementPerformAction(w0, "AXRaise")
+                            except Exception:
+                                pass
+                        time.sleep(0.45)
+                        return f"focused:{matched_name}"
         r = subprocess.run(["open", "-a", app_name], capture_output=True, text=True, timeout=8)
         if r.returncode != 0:
             raise RuntimeError(f"Failed to open app '{app_name}': {r.stderr.strip()}")
