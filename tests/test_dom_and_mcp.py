@@ -282,7 +282,7 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "seawander"
-        assert r1["result"]["serverInfo"]["version"] == "1.0.0"
+        assert r1["result"]["serverInfo"]["version"] == "1.1.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -303,6 +303,18 @@ def test_mcp_protocol() -> None:
         assert not r4["result"]["isError"] and "permissions" in r4["result"]["content"][0]["text"]
         rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "close", "arguments": {}}})
         print(f"[OK] Unified MCP JSON-RPC stdio server verified ({len(tnames)} tools, native image block={len(blocks[1]['data'])} b64 chars)")
+
+        # Verify SH-5 SEAWANDER_MCP_MODE=direct_handoff hides single-step desktop_observe/desktop_act!
+        import os as _os
+        _os.environ["SEAWANDER_MCP_MODE"] = "direct_handoff"
+        try:
+            direct_srv = SeaWanderMcpServer(desktop_backend=MockRetinaMacBackend())
+            d_list = direct_srv.handle_message({"jsonrpc": "2.0", "id": 99, "method": "tools/list"})
+            d_names = {t["name"] for t in d_list["result"]["tools"]}
+            assert "desktop_live_task" in d_names and "desktop_observe" not in d_names and "desktop_act" not in d_names, d_names
+            print(f"[OK] SH-5 SEAWANDER_MCP_MODE=direct_handoff verified ({len(d_names)} tools, single-step desktop tools hidden)")
+        finally:
+            _os.environ.pop("SEAWANDER_MCP_MODE", None)
     finally:
         proc.terminate()
         proc.wait(timeout=5)

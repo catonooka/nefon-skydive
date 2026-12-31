@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seawander"
-version = "1.0.0"
-description = "SeaWander v1.0 — Real-Time Skydive-Class macOS Desktop LiveStream + Web Browser + Blender 3D CUA engine & DeepSeek Harness (dsh) plugin for Nefon DeepSeek-V4.1-Flash"
+version = "1.1.0"
+description = "SeaWander v1.1 — 100% Server-Centric Skydive-Class Continuous Desktop CUA (Binary WS + AAPT 8ms Reflex + Direct Control Plane) + Web + Blender 3D for Nefon DeepSeek-V4.1-Flash"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -25,6 +25,7 @@ dependencies = [
 
 [project.scripts]
 seawander = "seawander.cli:main"
+seawander-relay = "seawander.direct_relay:main"
 seawander-mcp = "seawander.mcp_server:main"
 seawander-setup = "seawander.dsh_setup:setup_main"
 seawander-toggle = "seawander.dsh_setup:toggle_main"

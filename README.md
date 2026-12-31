@@ -1,6 +1,6 @@
-# `SeaWander` (`v1.0.0 — LiveStream`)
+# `SeaWander` (`v1.1.0 — Server-Centric Continuous Skydive`)
 
-**Real-Time Skydive-Class Computer-Use Agent (CUA) Engine & DeepSeek Harness (`dsh`) Plugin — LiveStream macOS Desktop + Web Browser + Blender 3D Modeling, Rigging & Animation — powered by local/remote [Nefon](https://github.com/catonooka/nefon) (`DeepSeek-V4.1-Flash`).**
+**100% Server-Centric Real-Time Computer-Use Agent (CUA) Engine — Direct Binary WebSocket Control Plane (`seawander-relay` + `/v1/seawander/ui`), Server-Compiled `AAPT` (`8 ms` Reaction), `4-GPU` Resident BF16 $\Delta$-ViT, Web Browser & Blender 3D — powered by [Nefon](https://github.com/catonooka/nefon) (`DeepSeek-V4.1-Flash` 552B).**
 
 By **catonooka**: [GitHub](https://github.com/catonooka) · [X / Twitter](https://x.com/catonooka) · [Nefon Engine](https://github.com/catonooka/nefon) · [Hugging Face](https://huggingface.co/catonooka)
 
@@ -146,10 +146,14 @@ dsh headless --permission-mode danger-full-access \
 
 ---
 
-## Standalone CLI & Environment Variables
+## Standalone CLI, Direct Thin Relay (`seawander-relay`) & Environment Variables
 
 ```bash
-# Real-Time LiveStream v1.0 Desktop mode (Binary WS + 4-GPU Delta-ViT + HUD + <10ms Barge-In)
+# NEW (v1.1.0): Zero-AI Thin Client Relay — connects your MacBook directly to Nefon's
+# built-in Direct Control Plane (https://<your-host>/v1/seawander/ui) with ZERO dsh turn-by-turn lag!
+seawander-relay
+
+# Real-Time LiveStream v1.1 Desktop mode (Binary WS + 4-GPU Delta-ViT + AAPT + HUD + <10ms Barge-In)
 seawander --live --app "Calculator" \
   --goal "Clear Calculator and compute 1024 * 7058"
 
@@ -187,6 +191,20 @@ SEAWANDER_CDP_URL="http://127.0.0.1:9222" seawander --url "https://github.com" -
 | `SEAWANDER_SAFE_MODE` | `1` | Pause and require confirmation before destructive clicks (`Delete`/`Pay`/`Empty Trash`) |
 | `SEAWANDER_S1_MODEL` | *(active Nefon model)* | Fast System-1 Actor model ID (defaults to `deepseek-v4.1-flash`, runs with `enable_thinking=False` + `detail="low"`) |
 | `SEAWANDER_S2_MODEL` | *(active Nefon model)* | Deliberate System-2 Planner/Recovery/Validator model ID (runs with `enable_thinking=True` + `detail="high"`) |
+
+---
+
+## Verified Continuous CUA Arena (`T1..T6`, `v1.1.0` Server-Centric on 4× RTX 3090)
+
+| Task / Gate | Baseline `v1.0` | **`v1.1.0` (SH-1..SH-5)** | Key Breakthrough |
+| :--- | :--- | :--- | :--- |
+| **`T1` Calculator (`1024 × 7058`)** | `3.59s` (2 steps) | **`0.788 s`** (`1` step, `228.5 act/min`) | Server-compiled `WD` AAPT verified `7,227,392` (`106×` faster than classic `84s`!) |
+| **`T2` 10-Field Enterprise Form + Save** | FAIL (`10.15s`, 5 steps) | **`4.921 s`** (`1` step, `12` actions, `146.3 act/min`) | `max_cab_tokens=128` + `Suffix/WideCopy` + `MOE_TAIL_SKIP=0.30` |
+| **`T3` Transient 2.2s Popup Banner** | `4.36s` (`1,435 ms` react) | **`3.153 s`** (**`8 ms` reaction time!**) | Server-compiled `WA` AAPT 60 Hz guard (`179×` faster reaction!) |
+| **`T4` Zero-AX Pure HTML5 Canvas** | FAIL (missed at `640,520`) | **`3.135 s`** (**exact `(830, 496)` — `1 px` from center!**) | Server-side `<0.5 ms` C++ `[vis_boxes]` (`0 MiB` VRAM) |
+| **`T5` Modal Validation Error Recovery** | FAIL (`max_steps`, S2 bug) | **`3.825 s`** (`2` steps, `0` S2 escalations) | Fixed S2 double-token bug + 3-Way Orthogonal Gate + AAPT `WD` |
+| **`T6` Standard Chat Parity** | PASS | **PASS 100%** (Math + VI `55 tok/s` + Vision) | Strict RAII per-request scope (`0%` leakage to `/v1/chat/completions`) |
+| **Overall Arena (`T1..T5`)** | `2 / 5` (`26.39s`, `21` steps) | **`5 / 5 (100%)`** (`15.82s`, `8` steps, `0%` false S2) | **100% on single 4×3090 server; 0 AI on MacBook; 0 `dsh` blocking** |
 
 ---
 

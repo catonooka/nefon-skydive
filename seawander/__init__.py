@@ -1,3 +1,3 @@
-"""SeaWander v1.0.0 — Real-Time Skydive-Class Computer-Use Agent (LiveStream Desktop + Web + Blender 3D)."""
+"""SeaWander v1.1.0 — 100% Server-Centric Skydive-Class Continuous Computer-Use Agent."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

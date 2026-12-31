@@ -47,7 +47,7 @@ from seawander.live_daemon import SeaWanderLiveDaemon
 from seawander.ws_client import SeaWanderStreamClient
 
 
-SERVER_INFO = {"name": "seawander", "version": "1.0.0"}
+SERVER_INFO = {"name": "seawander", "version": "1.1.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
@@ -860,6 +860,11 @@ class SeaWanderMcpServer:
             return {"jsonrpc": "2.0", "id": mid, "result": {}}
 
         if method == "tools/list":
+            mode = (os.environ.get("SEAWANDER_MCP_MODE") or "full").strip().lower()
+            if mode == "direct_handoff":
+                # Hide single-step desktop tools so outer chat harnesses NEVER alternate Think <-> Observe/Act!
+                filtered = [t for t in TOOLS if t["name"] not in ("desktop_observe", "desktop_act")]
+                return {"jsonrpc": "2.0", "id": mid, "result": {"tools": filtered}}
             return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
 
         if method == "tools/call":

@@ -30,14 +30,15 @@ import urllib.request
 from typing import Any
 
 
-FRAME_CLIENT_FRAME  = 0x01
-FRAME_CLIENT_CANCEL = 0x02
-FRAME_CLIENT_RESET  = 0x03
-FRAME_CLIENT_PING   = 0x04
-FRAME_SERVER_ACTION = 0x81
-FRAME_SERVER_ACK    = 0x82
-FRAME_SERVER_ERROR  = 0x83
-FRAME_SERVER_PONG   = 0x84
+FRAME_CLIENT_FRAME      = 0x01
+FRAME_CLIENT_CANCEL     = 0x02
+FRAME_CLIENT_RESET      = 0x03
+FRAME_CLIENT_PING       = 0x04
+FRAME_CLIENT_PRE_ENCODE = 0x05
+FRAME_SERVER_ACTION     = 0x81
+FRAME_SERVER_ACK        = 0x82
+FRAME_SERVER_ERROR      = 0x83
+FRAME_SERVER_PONG       = 0x84
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -276,6 +277,18 @@ class SeaWanderStreamClient:
 
     def ping(self) -> float:
         return self.ping_ms()
+
+    def pre_encode_frame(self, header: dict[str, Any], image_bytes: bytes) -> dict[str, Any]:
+        """SH-3 Overlapped Background Vision Pre-Encode ([0x05]): runs nvJPEG + Delta-ViT while motor is busy!"""
+        if not self._connected or self._sock is None:
+            return {"ok": False, "reason": "not_connected"}
+        hdr_bytes = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        pkt = bytes([FRAME_CLIENT_PRE_ENCODE]) + struct.pack("!I", len(hdr_bytes)) + hdr_bytes + image_bytes
+        self._send_ws_raw(0x02, pkt)
+        _, resp_bytes = self._recv_ws_message()
+        if len(resp_bytes) > 1:
+            return json.loads(resp_bytes[1:].decode("utf-8"))
+        return {"ok": True}
 
     def step_frame(
         self,

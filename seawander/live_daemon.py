@@ -18,16 +18,20 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
+from PIL import Image
+import numpy as np
+
 from .barge_in import HardwareBargeInGuard, tag_synthetic_cgevent
 from .desktop_session import (
     DESTRUCTIVE_LABEL_RE,
     DesktopBackend,
     MacOSDesktopBackend,
+    _annotate_desktop_image,
     create_default_backend,
 )
 from .dsh_config import resolve_connection
 from .macos_hud import SkydiveHudOverlay
-from .video_stream import FastAXCache, LiveScreenRingBuffer
+from .video_stream import FastAXCache, LiveScreenRingBuffer, encode_rgb_to_jpeg
 from .voice_duplex import FullDuplexVoiceController
 from .ws_client import SeaWanderStreamClient
 
@@ -84,6 +88,9 @@ class SeaWanderLiveDaemon:
         enable_voice: bool = False,
         entropy_threshold: float = 0.85,
         detail: str = "low",
+        reflex_tail_skip: float = 0.30,
+        reflex_min_keep: int = 4,
+        reflex_ghost_cold: int = 0,
     ) -> None:
         self.backend = backend or create_default_backend()
         conn = resolve_connection(base_url_override=base_url, api_key_override=api_key)
@@ -92,6 +99,9 @@ class SeaWanderLiveDaemon:
         self.target_fps = target_fps
         self.entropy_threshold = entropy_threshold
         self.detail = detail
+        self.reflex_tail_skip = reflex_tail_skip
+        self.reflex_min_keep = reflex_min_keep
+        self.reflex_ghost_cold = reflex_ghost_cold
 
         self.client = SeaWanderStreamClient(self.base_url, self.api_key)
         self.ring = LiveScreenRingBuffer(self.backend, target_fps=target_fps)
@@ -106,6 +116,44 @@ class SeaWanderLiveDaemon:
         self.enable_voice = enable_voice
         self._voice_lock = threading.Lock()
         self._pending_voice: str = ""
+        self._pre_enc_lock = threading.Lock()
+        self._pre_enc_seq: int = -1
+        self._pre_enc_thread: threading.Thread | None = None
+
+    def _fire_overlapped_pre_encode(
+        self,
+        sid: str,
+        pre_seq: int,
+        detail: str,
+        rich_ax: bool,
+    ) -> None:
+        """SH-3 Overlapped Background Vision Pre-Encode: streams frame via [0x05] WHILE motor executes final actions!"""
+        if not self.client.connected:
+            return
+        pkt = self.ring.get_latest(wait_s=0.05)
+        if pkt is None:
+            return
+        lw, lh = pkt.logical_size
+        hdr = {
+            "session_id": sid,
+            "pre_seq": pre_seq,
+            "detail": detail,
+            "logical_w": lw,
+            "logical_h": lh,
+            "rich_ax": rich_ax,
+            "force_keyframe": False,
+        }
+        def _bg() -> None:
+            try:
+                ack = self.client.pre_encode_frame(hdr, pkt.jpeg_bytes)
+                if ack.get("ok"):
+                    with self._pre_enc_lock:
+                        self._pre_enc_seq = pre_seq
+            except Exception:
+                pass
+        t = threading.Thread(target=_bg, daemon=True)
+        self._pre_enc_thread = t
+        t.start()
 
     def _on_user_barge_in(self, reason: str) -> None:
         self.client.send_cancel()
@@ -135,12 +183,31 @@ class SeaWanderLiveDaemon:
         actions: list[dict[str, Any]],
         allow_destructive: bool,
         expected_app: str,
-    ) -> tuple[list[dict[str, Any]], str | None]:
-        """Execute 1..8 batched MPC micro-actions at ~35-55ms cadence with live invariant & barge-in checks."""
+        logical_size: tuple[int, int] = (1280, 800),
+        session_id: str = "",
+        pre_encode_seq: int = -1,
+        rich_ax: bool = True,
+    ) -> tuple[list[dict[str, Any]], str | None, str]:
+        """Execute 1..12 batched MPC micro-actions + SH-3 Overlapped Pre-Encode + SH-4 60Hz AAPT Guards!"""
         results: list[dict[str, Any]] = []
         halt_status: str | None = None
+        aapt_done_answer: str = ""
+        # Snapshot pre-chunk AX values by label so WD ("wait_done_ax") detects exact value updates!
+        pre_ax_vals: dict[str, str] = {
+            e.label.lower(): e.value for e in self.ax_cache.elements if e.label
+        }
+        has_aapt_done = any(a.get("type") == "wait_done_ax" for a in actions)
 
-        for idx, act in enumerate(actions[:8]):
+        for idx, act in enumerate(actions[:12]):
+            # SH-3 Overlapped Pre-Encode: on chunks >=3 actions (without AAPT done), fire [0x05] while final action executes!
+            if (
+                pre_encode_seq > 0
+                and session_id
+                and not has_aapt_done
+                and len(actions) >= 3
+                and idx == len(actions) - 1
+            ):
+                self._fire_overlapped_pre_encode(session_id, pre_encode_seq, self.detail, rich_ax)
             if self.barge_in.abort_event.is_set():
                 halt_status = "aborted_by_user"
                 break
@@ -241,6 +308,81 @@ class SeaWanderLiveDaemon:
                     self.ax_cache.invalidate()
                     break
 
+                elif atype == "wait_ax":
+                    # SH-4 AAPT 60Hz Dumb Matcher: polls AX every 15ms until matching element appears, then fires immediately!
+                    match_s = str(act.get("match", "")).strip().lower()
+                    timeout_s = max(0.1, min(10.0, int(act.get("timeout_ms", 2500)) / 1000.0))
+                    sub_op = str(act.get("action", "click"))
+                    deadline = time.perf_counter() + timeout_s
+                    matched_el = None
+                    while time.perf_counter() < deadline:
+                        if self.barge_in.abort_event.is_set():
+                            halt_status = "aborted_by_user"
+                            break
+                        self.ax_cache.refresh_if_needed(logical_size, force=True)
+                        for el in self.ax_cache.elements:
+                            hay = f"{el.label} {el.value}".lower()
+                            if match_s and match_s in hay and el.role != "AXStaticText":
+                                matched_el = el
+                                break
+                        if matched_el is not None:
+                            break
+                        time.sleep(0.015)
+                    if halt_status:
+                        break
+                    if matched_el is not None:
+                        if not allow_destructive:
+                            blk, reason = self._is_destructive_click(matched_el.id)
+                            if blk:
+                                results.append({"type": atype, "match": match_s, "ok": False, "blocked_by_safety_gate": True, "error": reason})
+                                halt_status = "needs_confirmation"
+                                break
+                        self.hud.update(cursor_xy=matched_el.center)
+                        clicks = 2 if sub_op == "double_click" else 1
+                        ok = False
+                        if clicks == 1 and "AXPress" in matched_el.actions:
+                            ok, _ = self.backend.ax_press(matched_el)
+                        if not ok:
+                            self.backend.mouse_click(matched_el.center[0], matched_el.center[1], clicks=clicks)
+                        results.append({
+                            "type": atype, "match": match_s, "id": matched_el.id, "ok": True,
+                            "ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                        })
+                    else:
+                        results.append({"type": atype, "match": match_s, "ok": False, "timeout": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
+                        break
+
+                elif atype == "wait_done_ax":
+                    # SH-4 AAPT 60Hz Dumb Verifier: waits for target AX Display/Status value to update, returns verified answer!
+                    match_s = str(act.get("match", "")).strip().lower()
+                    timeout_s = max(0.1, min(10.0, int(act.get("timeout_ms", 1200)) / 1000.0))
+                    old_val = next((v for k, v in pre_ax_vals.items() if match_s in k), None)
+                    deadline = time.perf_counter() + timeout_s
+                    got_val = ""
+                    while time.perf_counter() < deadline:
+                        if self.barge_in.abort_event.is_set():
+                            halt_status = "aborted_by_user"
+                            break
+                        self.ax_cache.refresh_if_needed(logical_size, force=True)
+                        for el in self.ax_cache.elements:
+                            if match_s in el.label.lower() or match_s in el.value.lower():
+                                cur_v = (el.value or el.label).strip()
+                                if cur_v and (old_val is None or cur_v != old_val):
+                                    got_val = cur_v
+                                    break
+                        if got_val:
+                            break
+                        time.sleep(0.015)
+                    if halt_status:
+                        break
+                    if got_val:
+                        results.append({"type": atype, "match": match_s, "value": got_val, "ok": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
+                        aapt_done_answer = got_val
+                        halt_status = "aapt_done"
+                        break
+                    else:
+                        results.append({"type": atype, "match": match_s, "ok": False, "timeout": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
+
                 elif atype == "wait":
                     ms = max(20, min(2000, int(act.get("ms", 80))))
                     self.barge_in.abort_event.wait(timeout=ms / 1000.0)
@@ -251,13 +393,13 @@ class SeaWanderLiveDaemon:
                 results.append({"type": atype, "ok": False, "error": str(e)})
                 break
 
-            # Brief natural 25ms pacing between micro-actions in a chunk
+            # Crisp 10ms pacing between micro-actions in an MPC chunk
             if idx + 1 < len(actions) and not self.barge_in.abort_event.is_set():
-                time.sleep(0.025)
+                time.sleep(0.010)
 
         if results:
             self.ax_cache.invalidate()
-        return results, halt_status
+        return results, halt_status, aapt_done_answer
 
     def run(
         self,
@@ -297,6 +439,7 @@ class SeaWanderLiveDaemon:
 
             self.ring.start()
             last_seq = 0
+            last_step_failed = False
 
             for step in range(1, max_steps + 1):
                 if self.barge_in.abort_event.is_set():
@@ -312,7 +455,7 @@ class SeaWanderLiveDaemon:
                 last_seq = pkt.seq
 
                 full_ax, delta_ax, switched, ax_ms = self.ax_cache.refresh_if_needed(
-                    pkt.logical_size, force=(step == 1), target_app=target_app if step == 1 else None
+                    pkt.logical_size, force=(step == 1 or last_step_failed), target_app=target_app if step == 1 else None
                 )
                 with self._voice_lock:
                     v_partial = self._pending_voice
@@ -320,26 +463,52 @@ class SeaWanderLiveDaemon:
                 if not v_partial:
                     v_partial = self.voice.pop_latest()
 
+                # True zero-AX visual apps (Canvas, Blender, Games): keep detail="low" for 4-GPU Delta-KV
+                # and send CLEAN image so server-side C++ `detect_visual_boxes_compact` extracts exact centers!
+                sparse_ax = len(self.ax_cache.elements) == 0
+                send_jpeg = pkt.jpeg_bytes
+                motion_hdr = pkt.flow.format_motion_header()
+                lw, lh = pkt.logical_size
+                eff_detail = self.detail
+                if sparse_ax:
+                    motion_hdr += f" ZERO_AX_CANVAS({lw}x{lh})"
+
+                # Wait briefly if a background SH-3 pre-encode thread is finishing (<12ms)
+                if self._pre_enc_thread is not None and self._pre_enc_thread.is_alive():
+                    self._pre_enc_thread.join(timeout=0.05)
+                use_pre_seq = -1
+                with self._pre_enc_lock:
+                    if self._pre_enc_seq == step and not (step == 1 or switched or sparse_ax):
+                        use_pre_seq = self._pre_enc_seq
+                    self._pre_enc_seq = -1
+
                 hdr: dict[str, Any] = {
                     "session_id": sid,
                     "seq": step,
+                    "pre_seq": use_pre_seq,
                     "goal": (
                         f"[GUIDANCE ONLY — DO NOT CLICK, emit H <id> \"<tip>\" or HX <x> <y> \"<tip>\"] {goal}"
                         if guidance_only else goal
                     ),
-                    "detail": self.detail,
+                    "detail": eff_detail,
+                    "logical_w": lw,
+                    "logical_h": lh,
+                    "rich_ax": not sparse_ax,
                     "dt_ms": pkt.flow.dt_ms,
-                    "motion": pkt.flow.format_motion_header(),
+                    "motion": motion_hdr,
                     "ax_text": full_ax if (step == 1 or switched) else "",
                     "ax_delta": delta_ax,
                     "voice_partial": v_partial,
                     "force_keyframe": (step == 1 or switched),
-                    "force_act": (step == 1 or switched or bool(v_partial) or pkt.flow.ui_state == "SETTLED_EDGE"),
+                    "force_act": (step == 1 or switched or last_step_failed or bool(v_partial) or sparse_ax or pkt.flow.ui_state == "SETTLED_EDGE"),
                     "allow_s2": True,
-                    "entropy_threshold": self.entropy_threshold,
+                    "max_cab_tokens": 128,
+                    "reflex_tail_skip": self.reflex_tail_skip,
+                    "reflex_min_keep": self.reflex_min_keep,
+                    "reflex_ghost_cold": self.reflex_ghost_cold,
                 }
 
-                resp = self.client.step_frame(hdr, pkt.jpeg_bytes)
+                resp = self.client.step_frame(hdr, b"" if use_pre_seq >= 0 else send_jpeg)
                 transport = str(resp.get("transport", transport))
                 if resp.get("is_keyframe"):
                     keyframes += 1
@@ -353,6 +522,7 @@ class SeaWanderLiveDaemon:
                 status = str(resp.get("status", "continue"))
                 actions = list(resp.get("actions") or [])
                 overlays = list(resp.get("overlays") or [])
+                last_step_failed = (status == "error") or (status == "continue" and not actions and not overlays)
 
                 # Resolve overlay element IDs -> screen coordinates for HUD highlight circles
                 hud_hl: list[dict[str, Any]] = []
@@ -417,12 +587,25 @@ class SeaWanderLiveDaemon:
                     continue
 
                 if actions and not guidance_only:
-                    act_res, halt = self._execute_mpc_chunk(
-                        actions, allow_destructive=allow_destructive, expected_app=self.ax_cache.active_app
+                    act_res, halt, aapt_ans = self._execute_mpc_chunk(
+                        actions,
+                        allow_destructive=allow_destructive,
+                        expected_app=self.ax_cache.active_app,
+                        logical_size=pkt.logical_size,
+                        session_id=sid,
+                        pre_encode_seq=step + 1,
+                        rich_ax=not sparse_ax,
                     )
                     total_actions += sum(1 for r in act_res if r.get("ok"))
                     rec["action_results"] = act_res
                     trace.append(rec)
+                    if halt == "aapt_done":
+                        self.hud.update(status_text="Done!", mode="DONE", latency_ms=rtt_ms)
+                        return self._finish(
+                            goal, "done", aapt_ans,
+                            step, total_actions, t_start, step_latencies, keyframes, delta_frames,
+                            s2_escalations, transport, collected_overlays, trace,
+                        )
                     if halt == "aborted_by_user":
                         return self._finish(
                             goal, "aborted_by_user", f"Stopped by user ({self.barge_in.abort_reason})",

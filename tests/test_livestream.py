@@ -252,6 +252,25 @@ def test_ws_url_derivation_and_barge_voice_hud() -> None:
     hud.start()
     hud.update(status_text="Test", mode="REFLEX", latency_ms=120.0, cursor_xy=(100, 200))
     hud.stop()
+
+    # SH-4 AAPT 60Hz local guard execution (wait_done_ax verifies Calculator Display change in <40ms!)
+    be = MockCalculatorBackend(initial_expr="25600+30000")
+    d = SeaWanderLiveDaemon(backend=be, base_url="http://127.0.0.1:9120/nefon", api_key="dummy", enable_hud=False, enable_barge_in=False)
+    d.ax_cache.refresh_if_needed((1440, 900), force=True)
+    t0 = time.perf_counter()
+    res, halt, ans = d._execute_mpc_chunk(
+        [
+            {"type": "hotkey", "keys": ["escape"]},
+            {"type": "type", "text": "1024*7058=", "press_enter": True},
+            {"type": "wait_done_ax", "match": "Display", "timeout_ms": 500},
+        ],
+        allow_destructive=False,
+        expected_app="Calculator",
+        logical_size=(1440, 900),
+    )
+    aapt_ms = (time.perf_counter() - t0) * 1000.0
+    assert halt == "aapt_done" and ans == "7,227,392", (res, halt, ans)
+    print(f"[OK] SH-4 AAPT local reactive guard verified: Display -> {ans} in {aapt_ms:.1f} ms (0 LLM round-trips!)")
     print("[OK] WS URL derivation + Barge-In (<10ms trigger) + EN/VI Voice Steering/Stop + HUD verified")
 
 

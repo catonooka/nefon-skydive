@@ -985,25 +985,29 @@ def _annotate_desktop_image(
         use_big = False
 
     if draw_grid:
-        # Pink dashed-style logical coordinate grid (exact same style as Web <canvas> grid!)
-        step_x = 160 if lw >= 1200 else 120
-        step_y = 120 if lh >= 800 else 100
+        # Bold high-contrast 200px logical coordinate grid (crisp even under detail="low"/"medium"!)
+        try:
+            big_grid_font = ImageFont.load_default(size=18)
+        except TypeError:
+            big_grid_font = grid_font
+        step_x = 200 if lw >= 1000 else 150
+        step_y = 200 if lh >= 700 else 150
         for gx in range(step_x, lw, step_x):
             px = int(round(gx * sx))
-            draw.line([(px, 0), (px, ih)], fill=(255, 64, 129, 120), width=1)
+            draw.line([(px, 0), (px, ih)], fill=(255, 64, 129, 155), width=2)
             tag = str(gx)
-            draw.rectangle([px - 20, 2, px + 20, 19], fill=(255, 64, 129, 225))
-            draw.text((px - 16, 3), tag, fill=(255, 255, 255, 255), font=grid_font)
-            draw.rectangle([px - 20, ih - 20, px + 20, ih - 3], fill=(255, 64, 129, 225))
-            draw.text((px - 16, ih - 19), tag, fill=(255, 255, 255, 255), font=grid_font)
+            draw.rectangle([px - 28, 2, px + 28, 26], fill=(255, 40, 120, 235))
+            draw.text((px - 22, 4), tag, fill=(255, 255, 255, 255), font=big_grid_font)
+            draw.rectangle([px - 28, ih - 26, px + 28, ih - 2], fill=(255, 40, 120, 235))
+            draw.text((px - 22, ih - 24), tag, fill=(255, 255, 255, 255), font=big_grid_font)
         for gy in range(step_y, lh, step_y):
             py = int(round(gy * sy))
-            draw.line([(0, py), (iw, py)], fill=(255, 64, 129, 120), width=1)
+            draw.line([(0, py), (iw, py)], fill=(255, 64, 129, 155), width=2)
             tag = str(gy)
-            draw.rectangle([2, py - 9, 42, py + 9], fill=(255, 64, 129, 225))
-            draw.text((5, py - 8), tag, fill=(255, 255, 255, 255), font=grid_font)
-            draw.rectangle([iw - 42, py - 9, iw - 2, py + 9], fill=(255, 64, 129, 225))
-            draw.text((iw - 38, py - 8), tag, fill=(255, 255, 255, 255), font=grid_font)
+            draw.rectangle([2, py - 12, 54, py + 12], fill=(255, 40, 120, 235))
+            draw.text((6, py - 10), tag, fill=(255, 255, 255, 255), font=big_grid_font)
+            draw.rectangle([iw - 54, py - 12, iw - 2, py + 12], fill=(255, 40, 120, 235))
+            draw.text((iw - 50, py - 10), tag, fill=(255, 255, 255, 255), font=big_grid_font)
 
     if not show_marks or not elements:
         return out

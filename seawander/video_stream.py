@@ -183,7 +183,8 @@ class FastAXCache:
             sr = e.role[2:] if e.role.startswith("AX") else e.role
             s = f"[{e.id}]<{sr}>\"{e.label[:45]}\""
             if e.value:
-                s += f"={e.value[:30]}"
+                vcap = 110 if (sr == "StaticText" or e.in_dialog) else 48
+                s += f"={e.value[:vcap]}"
             if e.focused:
                 s += "*"
             cx, cy = e.center
@@ -203,7 +204,8 @@ class FastAXCache:
                     sr = e.role[2:] if e.role.startswith("AX") else e.role
                     s = f"[{e.id}]<{sr}>\"{e.label[:40]}\""
                     if e.value:
-                        s += f"={e.value[:30]}"
+                        vcap = 110 if (sr == "StaticText" or e.in_dialog) else 48
+                        s += f"={e.value[:vcap]}"
                     changes.append(s)
             delta_txt = f"App={app_name} " + " ".join(changes[:18]) if changes else ""
         self._prev_sig = new_sig
