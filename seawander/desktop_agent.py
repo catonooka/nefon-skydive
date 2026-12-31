@@ -1,4 +1,4 @@
-"""Two-Brain Autonomous macOS Desktop CUA Loop (OpenAI Skydive + Freefall + Skyvern 2.0).
+"""SeaWander Two-Brain Autonomous macOS Desktop CUA Loop.
 
 Uses the same high-speed Two-Brain engine proven on our 16/16 Web benchmark:
   - System-1 Fast Actor: deepseek-v4.1-flash (`enable_thinking=False`) + `detail="low"` (~409 ms WMMA ViT) + strict JSON schema
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .agent_loop import AgentConfig, _extract_json_obj
-from .desktop_session import DesktopObservation, SkydiveDesktopSession
+from .desktop_session import DesktopObservation, SeaWanderDesktopSession
 from .dsh_config import resolve_connection
 
 
@@ -66,7 +66,7 @@ DESKTOP_ACTION_SCHEMA: dict[str, Any] = {
     "required": ["thought", "memory_update", "status", "actions", "final_answer"],
 }
 
-DESKTOP_ACTOR_PROMPT = """You are Skydive-Desktop, a precision macOS Computer-Use Agent powered by DeepSeek-V4.1-Flash.
+DESKTOP_ACTOR_PROMPT = """You are SeaWander-Desktop, a precision macOS Computer-Use Agent powered by DeepSeek-V4.1-Flash.
 You receive:
 1) An annotated screenshot of the user's macOS screen with numbered Set-of-Mark badges ([1], [2], ...).
    - Green = buttons, Orange = text fields/checkboxes/sliders/dropdowns, Purple = menus/tabs, Blue = links/rows.
@@ -75,7 +75,7 @@ You receive:
 
 CRITICAL EXECUTION RULES:
 - USE NATIVE MACOS SHORTCUTS & OPEN_APP: To switch or open an app (Safari, Google Chrome, Finder, Notes, Terminal, Slack, Visual Studio Code, System Settings...), call `{"type":"open_app","app":"App Name"}`! Use macOS hotkeys like `["cmd","l"]` (address bar), `["cmd","t"]` (new tab), `["cmd","f"]` (find), `["cmd","space"]` (Spotlight), `["cmd","s"]` (save), `["escape"]` (dismiss) whenever faster and cleaner than clicking.
-- PREFER ELEMENT [id] OVER RAW COORDINATES: `click(id)` automatically uses Freefall Background Mode (`AXPress`) when `[bg-ok]` is shown so it doesn't hijack the user's mouse, and falls back to Quartz mouse click automatically. Use `click_xy(x, y)` only when no [id] exists on the target.
+- PREFER ELEMENT [id] OVER RAW COORDINATES: `click(id)` automatically uses Background Mode (`AXPress`) when `[bg-ok]` is shown so it doesn't hijack the user's mouse, and falls back to Quartz mouse click automatically. Use `click_xy(x, y)` only when no [id] exists on the target.
 - HANDLE DIALOGS FIRST: If an active dialog/sheet is visible, respond to it before clicking background windows.
 - STOP BATCH BEFORE APP/WINDOW CHANGES: After `open_app`, clicking a menu, or opening a dialog, stop the batch so you observe the new UI elements on the next turn.
 - SAFETY FIRST: If an action is blocked by the Safety Gate (delete/purchase/payment/system shutdown), immediately set `status: "needs_confirmation"` and explain in `final_answer` what confirmation is needed from the user!
@@ -84,7 +84,7 @@ CRITICAL EXECUTION RULES:
 
 Respond ONLY with valid JSON matching the schema."""
 
-DESKTOP_VALIDATOR_PROMPT = """You are Skydive-Desktop-Validator.
+DESKTOP_VALIDATOR_PROMPT = """You are SeaWander-Desktop-Validator.
 Given the user's desktop goal, proposed `final_answer`, memory, action trace, and the CURRENT live macOS screenshot + Accessibility elements:
 Verify whether the goal was genuinely completed on screen.
 Return ONLY valid JSON: {"passed": boolean, "reason": string, "corrected_answer": string}."""
@@ -135,10 +135,10 @@ class DesktopTaskResult:
         }
 
 
-class SkydiveDesktopAgent:
+class SeaWanderDesktopAgent:
     """Two-Brain autonomous macOS desktop agent powered by Nefon DeepSeek-V4.1-Flash."""
 
-    def __init__(self, session: SkydiveDesktopSession, cfg: AgentConfig | None = None) -> None:
+    def __init__(self, session: SeaWanderDesktopSession, cfg: AgentConfig | None = None) -> None:
         self.session = session
         self.cfg = cfg or AgentConfig()
         conn = resolve_connection(
@@ -177,7 +177,7 @@ class SkydiveDesktopAgent:
             payload["reasoning_effort"] = effort
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "nefon-skydive/0.4",
+            "User-Agent": "seawander/0.5",
         }
         if self.cfg.api_key:
             headers["Authorization"] = f"Bearer {self.cfg.api_key}"
@@ -298,7 +298,7 @@ class SkydiveDesktopAgent:
                     messages=messages,
                     model=model,
                     schema=DESKTOP_ACTION_SCHEMA,
-                    schema_name="skydive_desktop_action",
+                    schema_name="seawander_desktop_action",
                     enable_thinking=enable_thinking,
                     effort=effort,
                     max_tokens=max_tokens,
@@ -388,7 +388,7 @@ class SkydiveDesktopAgent:
                             messages=v_msg,
                             model=self.cfg.s2_model,
                             schema=DESKTOP_VALIDATOR_SCHEMA,
-                            schema_name="skydive_desktop_validator",
+                            schema_name="seawander_desktop_validator",
                             enable_thinking=True,
                             effort="low",
                             max_tokens=1200,

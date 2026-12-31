@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline unit tests for nefon-skydive Web DOM engine, macOS Desktop Retina/AX/SafetyGate engine, and Unified MCP JSON-RPC."""
+"""Offline unit tests for SeaWander Web DOM engine, macOS Desktop Retina/AX/SafetyGate engine, and Unified MCP JSON-RPC."""
 
 from __future__ import annotations
 
@@ -15,17 +15,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from bench.adversarial_site import AdversarialServer, get_state, reset_state
-from nefon_skydive.agent_loop import normalize_base_url
-from nefon_skydive.browser_session import SkydiveBrowserSession
-from nefon_skydive.desktop_session import DesktopBackend, DesktopElement, SkydiveDesktopSession
-from nefon_skydive.dsh_config import resolve_connection
-from nefon_skydive.dsh_setup import (
+from seawander.agent_loop import normalize_base_url
+from seawander.browser_session import SeaWanderBrowserSession
+from seawander.desktop_session import DesktopBackend, DesktopElement, SeaWanderDesktopSession
+from seawander.dsh_config import resolve_connection
+from seawander.dsh_setup import (
     configure_profile,
-    get_skydive_profile_status,
-    set_skydive_enabled,
+    get_seawander_profile_status,
+    set_seawander_enabled,
     write_dsh_credential,
 )
-from nefon_skydive.mcp_server import SkydiveMcpServer
+from seawander.mcp_server import SeaWanderMcpServer
 
 
 class MockRetinaMacBackend(DesktopBackend):
@@ -146,7 +146,7 @@ def test_desktop_engine() -> None:
 
     # 2. Retina 2x logical mapping + SoM badges + Background AXPress
     be = MockRetinaMacBackend(sparse=False)
-    ds = SkydiveDesktopSession(backend=be, artifact_dir="/tmp/skydive_unit_shots", background_mode=True, safe_mode=True)
+    ds = SeaWanderDesktopSession(backend=be, artifact_dir="/tmp/seawander_unit_shots", background_mode=True, safe_mode=True)
     obs = ds.observe()
     assert obs.screen_logical == (1512, 982)
     assert obs.retina_scale == 2.0
@@ -161,7 +161,7 @@ def test_desktop_engine() -> None:
     assert ("ax_press", "New Folder") in be.events
     assert not any(ev[0] == "mouse_click" for ev in be.events), f"Background mode should not move mouse: {be.events}"
     assert obs2.diff.get("pixel_diff_pct", 0) > 50.0
-    print("[OK] Desktop Retina 2x + SoM + Freefall Background AXPress (zero mouse hijack)")
+    print("[OK] Desktop Retina 2x + SoM + Background AXPress (zero mouse hijack)")
 
     # 3. Self-healing fallback to mouse_click when AXPress fails
     be.fail_ax_press = True
@@ -170,17 +170,17 @@ def test_desktop_engine() -> None:
     assert ("mouse_click", (355, 86, 1, "left")) in be.events
     print("[OK] Desktop AXPress -> Quartz mouse_click self-healing fallback at exact logical coords")
 
-    # 4. OpenSky Safety Gate blocks destructive "Empty Trash" unless allow_destructive=True
+    # 4. Safety Gate blocks destructive "Empty Trash" unless allow_destructive=True
     be.fail_ax_press = False
     res_blk, _ = ds.act_batch([{"type": "click", "id": 3}], allow_destructive=False)
     assert not res_blk[0]["ok"] and res_blk[0].get("blocked_by_safety_gate") is True
     res_ok, _ = ds.act_batch([{"type": "click", "id": 3}], allow_destructive=True)
     assert res_ok[0]["ok"] and res_ok[0]["label"] == "Empty Trash"
-    print("[OK] Desktop OpenSky Safety Gate blocks destructive click & respects allow_destructive=True")
+    print("[OK] Desktop Safety Gate blocks destructive click & respects allow_destructive=True")
 
     # 5. Sparse AX automatically activates logical coordinate grid + MCP desktop tool calls
     be_sparse = MockRetinaMacBackend(sparse=True)
-    mcp = SkydiveMcpServer(desktop_backend=be_sparse)
+    mcp = SeaWanderMcpServer(desktop_backend=be_sparse)
     blocks, is_err = mcp.call_tool("desktop_observe", {})
     assert not is_err and blocks[0]["type"] == "text" and "COORDINATE GRID ACTIVE" in blocks[0]["text"]
     assert blocks[1]["type"] == "image" and blocks[1]["mimeType"] == "image/jpeg"
@@ -192,7 +192,7 @@ def test_desktop_engine() -> None:
 def test_dom_engine() -> None:
     srv = AdversarialServer(port=0)
     base = srv.start()
-    sess = SkydiveBrowserSession(viewport=(1280, 800), headless=True, artifact_dir="/tmp/skydive_unit_shots")
+    sess = SeaWanderBrowserSession(viewport=(1280, 800), headless=True, artifact_dir="/tmp/seawander_unit_shots")
     try:
         # 1. T01 Occlusion culling: cookie modal blocks background submit button!
         obs = sess.navigate(f"{base}/t01")
@@ -266,7 +266,7 @@ def test_mcp_protocol() -> None:
     srv = AdversarialServer(port=0)
     base = srv.start()
     proc = subprocess.Popen(
-        [sys.executable, str(ROOT / "nefon_skydive/mcp_server.py")],
+        [sys.executable, str(ROOT / "seawander/mcp_server.py")],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -281,8 +281,8 @@ def test_mcp_protocol() -> None:
             return json.loads(line)
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
-        assert r1["result"]["serverInfo"]["name"] == "nefon-skydive"
-        assert r1["result"]["serverInfo"]["version"] == "0.4.0"
+        assert r1["result"]["serverInfo"]["name"] == "seawander"
+        assert r1["result"]["serverInfo"]["version"] == "0.5.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -307,7 +307,7 @@ def test_mcp_protocol() -> None:
 def test_single_endpoint_and_toggle() -> None:
     import os
     import tempfile
-    from nefon_skydive.dsh_config import load_yaml_safe
+    from seawander.dsh_config import load_yaml_safe
 
     with tempfile.TemporaryDirectory() as td:
         dsh_home = Path(td) / ".dsh"
@@ -320,7 +320,7 @@ def test_single_endpoint_and_toggle() -> None:
         (dsh_home / "profiles" / "web" / "cordis.patch.yml").write_text(
             "- id: llm-deepseek\n"
             "  config:\n"
-            "    baseURL: https://sv41.example.com/nefon\n"
+            "    baseURL: https://nefon.example.com\n"
             "    models:\n"
             "      - id: deepseek-v4.1-flash\n"
             "- id: llm-pi-ai\n"
@@ -334,13 +334,18 @@ def test_single_endpoint_and_toggle() -> None:
             "      other-mcp:\n"
             "        transport: stdio\n"
             "        command: echo\n"
-            "        enabled: true\n",
+            "        enabled: true\n"
+            "- insert:\n"
+            "    - id: mcp-server-skydive\n"
+            "      name: '@deepseek-ai/dsh-mcp-manager/server'\n"
+            "      config:\n"
+            "        serverName: skydive\n",
             encoding="utf-8",
         )
         write_dsh_credential("cloud-deepseek-secret", key_name="DEEPSEEK_API_KEY", dsh_home=dsh_home)
         write_dsh_credential("test-nefon-key-123", key_name="NEFON_API_KEY", dsh_home=dsh_home)
-        configure_profile("web", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon/v1", enabled=True)
-        configure_profile("headless", dsh_home=dsh_home, base_url="https://sv41.example.com/nefon", enabled=True)
+        configure_profile("web", dsh_home=dsh_home, base_url="https://nefon.example.com/v1", enabled=True)
+        configure_profile("headless", dsh_home=dsh_home, base_url="https://nefon.example.com", enabled=True)
 
         # Verify dedicated `Nefon` provider + NEFON_API_KEY auto-discovery (zero collision with DEEPSEEK_API_KEY!)
         old_env = {k: os.environ.pop(k, None) for k in ("DEEPSEEK_BASE_URL", "NEFON_BASE_URL", "DEEPSEEK_API_KEY", "NEFON_API_KEY", "OPENAI_API_KEY")}
@@ -348,7 +353,7 @@ def test_single_endpoint_and_toggle() -> None:
             os.environ["DEEPSEEK_API_KEY"] = "cloud-env-must-be-ignored"
             conn = resolve_connection(profile="web", dsh_home=dsh_home)
             assert conn.provider_id == "nefon", conn
-            assert conn.base_url == "https://sv41.example.com/nefon", conn
+            assert conn.base_url == "https://nefon.example.com", conn
             assert conn.api_key == "test-nefon-key-123", conn
             assert conn.api_key_env == "NEFON_API_KEY", conn
             assert conn.s1_model == "deepseek-v4.1-flash" and conn.s2_model == "deepseek-v4.1-flash", conn
@@ -358,7 +363,7 @@ def test_single_endpoint_and_toggle() -> None:
                 if v is not None:
                     os.environ[k] = v
 
-        # Verify exact YAML schema: 2 models only, stale llm-deepseek removed, other-mcp & openai preserved!
+        # Verify exact YAML schema: 2 models only, stale llm-deepseek & legacy skydive removed, other-mcp & openai preserved!
         web_patch = load_yaml_safe(dsh_home / "profiles" / "web" / "cordis.patch.yml")
         assert not any(isinstance(e, dict) and e.get("id") == "llm-deepseek" for e in web_patch), "legacy llm-deepseek Nefon override should be removed"
         piai = next(e["config"] for e in web_patch if isinstance(e, dict) and e.get("id") == "llm-pi-ai")
@@ -366,7 +371,7 @@ def test_single_endpoint_and_toggle() -> None:
         nefon_p = piai["providers"]["nefon"]
         assert nefon_p["displayName"] == "Nefon"
         assert nefon_p["api"] == "openai-completions"
-        assert nefon_p["baseURL"] == "https://sv41.example.com/nefon/v1"
+        assert nefon_p["baseURL"] == "https://nefon.example.com/v1"
         assert nefon_p["apiKeyEnv"] == "NEFON_API_KEY"
         assert nefon_p["compat"]["thinkingFormat"] == "deepseek"
         assert nefon_p["compat"]["supportsReasoningEffort"] is True
@@ -378,20 +383,21 @@ def test_single_endpoint_and_toggle() -> None:
             assert m["reasoningEfforts"]["max"] == "max"
 
         web_txt = (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8")
-        assert "other-mcp:" in web_txt and "mcp-server-skydive" in web_txt
+        assert "other-mcp:" in web_txt and "mcp-server-seawander" in web_txt
+        assert "mcp-server-skydive" not in web_txt
         assert "test-nefon-key-123" not in web_txt
 
         # Verify toggle OFF -> ON cleanly across both `web` and `headless`!
-        st0 = get_skydive_profile_status(dsh_home=dsh_home)
+        st0 = get_seawander_profile_status(dsh_home=dsh_home)
         assert st0["web"]["enabled"] is True and st0["headless"]["enabled"] is True, st0
         assert st0["web"]["provider"] == "nefon" and st0["web"]["model_count"] == 2, st0
-        set_skydive_enabled(False, dsh_home=dsh_home)
-        st1 = get_skydive_profile_status(dsh_home=dsh_home)
+        set_seawander_enabled(False, dsh_home=dsh_home)
+        st1 = get_seawander_profile_status(dsh_home=dsh_home)
         assert st1["web"]["enabled"] is False and st1["headless"]["enabled"] is False, st1
-        set_skydive_enabled(True, dsh_home=dsh_home)
-        st2 = get_skydive_profile_status(dsh_home=dsh_home)
+        set_seawander_enabled(True, dsh_home=dsh_home)
+        st2 = get_seawander_profile_status(dsh_home=dsh_home)
         assert st2["web"]["enabled"] is True and st2["headless"]["enabled"] is True, st2
-        print("[OK] Dedicated Nefon provider (2 models, zero DEEPSEEK_API_KEY collision, legacy cleanup) + live ON/OFF toggle verified")
+        print("[OK] Dedicated Nefon provider (2 models, zero DEEPSEEK_API_KEY collision, legacy cleanup) + SeaWander live ON/OFF toggle verified")
 
 
 if __name__ == "__main__":
@@ -399,4 +405,4 @@ if __name__ == "__main__":
     test_desktop_engine()
     test_dom_engine()
     test_mcp_protocol()
-    print("ALL OFFLINE SKYDIVE DESKTOP + WEB + UNIFIED MCP TESTS PASSED!")
+    print("ALL OFFLINE SEAWANDER DESKTOP + WEB + UNIFIED MCP TESTS PASSED!")

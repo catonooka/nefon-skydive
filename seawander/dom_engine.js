@@ -1,11 +1,11 @@
-// nefon-skydive DOM Perception & Set-of-Mark Engine (v1)
+// SeaWander DOM Perception & Set-of-Mark Engine (v1)
 // Pierces open Shadow DOM + same-origin iframes, performs occlusion culling via
 // elementsFromPoint, detects blocking modals/cookie banners & canvas UIs,
 // draws non-overlapping color-coded Set-of-Mark badges, and computes compact DOM snapshots.
 
 (() => {
-  const OVERLAY_ID = '__skydive_som_overlay__';
-  const HIGHLIGHT_ID = '__skydive_action_highlight__';
+  const OVERLAY_ID = '__seawander_som_overlay__';
+  const HIGHLIGHT_ID = '__seawander_action_highlight__';
 
   function cleanupOverlay() {
     const old = document.getElementById(OVERLAY_ID);
@@ -16,8 +16,8 @@
 
   function clearAllMarks(root) {
     try {
-      const marked = root.querySelectorAll('[data-skydive-id]');
-      for (const el of marked) el.removeAttribute('data-skydive-id');
+      const marked = root.querySelectorAll('[data-seawander-id]');
+      for (const el of marked) el.removeAttribute('data-seawander-id');
       const all = root.querySelectorAll('*');
       for (const el of all) {
         if (el.shadowRoot) clearAllMarks(el.shadowRoot);
@@ -400,7 +400,7 @@
     selected.forEach((item, i) => {
       const sid = i + 1;
       const el = item.el;
-      try { el.setAttribute('data-skydive-id', String(sid)); } catch (_) {}
+      try { el.setAttribute('data-seawander-id', String(sid)); } catch (_) {}
 
       const tag = el.tagName.toLowerCase();
       const role = (el.getAttribute('role') || '').toLowerCase();
@@ -605,7 +605,7 @@
       }
     }
 
-    // Optional Skydive-style highlight ring for last action (for visual audit trail)
+    // Optional highlight ring for last action (for visual audit trail)
     if (overlay && highlightRect && highlightRect.length === 4) {
       const [hx, hy, hw, hh] = highlightRect;
       const ring = document.createElement('div');
@@ -713,7 +713,7 @@
   }
 
   function findMarkedElement(sid) {
-    const sel = `[data-skydive-id="${sid}"]`;
+    const sel = `[data-seawander-id="${sid}"]`;
     function search(root) {
       try {
         const direct = root.querySelector(sel);
@@ -808,7 +808,7 @@
     return { ok: false, error: `Unknown jsAct action: ${action}` };
   }
 
-  window.__skydive = {
+  window.__seawander = {
     observeAndMark,
     cleanupOverlay,
     jsActById,

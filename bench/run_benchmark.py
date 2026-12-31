@@ -19,8 +19,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from bench.adversarial_site import AdversarialServer, get_state, reset_state
-from nefon_skydive.agent_loop import AgentConfig, SkydiveAgent, TaskResult
-from nefon_skydive.browser_session import SkydiveBrowserSession
+from seawander.agent_loop import AgentConfig, SeaWanderAgent, TaskResult
+from seawander.browser_session import SeaWanderBrowserSession
 
 
 def build_tasks(base_url: str) -> list[dict[str, Any]]:
@@ -230,7 +230,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tasks", default="", help="Comma-separated task ID prefixes (e.g. T01,T02 or empty for all)")
     ap.add_argument("--out", required=True, help="Output JSON report path")
-    ap.add_argument("--artifacts", default="/tmp/skydive_bench_artifacts", help="Directory for step screenshots")
+    ap.add_argument("--artifacts", default="/tmp/seawander_bench_artifacts", help="Directory for step screenshots")
     ap.add_argument("--no-two-brain", action="store_true", help="Disable S1/S2 split (always use S2)")
     ap.add_argument("--no-validator", action="store_true", help="Disable post-completion Validator")
     ap.add_argument("--s1-detail", default="low")
@@ -258,7 +258,7 @@ def main() -> None:
             reset_state()
             tid = t["id"]
             art_dir = str(Path(args.artifacts) / tid)
-            sess = SkydiveBrowserSession(viewport=(1280, 800), headless=True, artifact_dir=art_dir)
+            sess = SeaWanderBrowserSession(viewport=(1280, 800), headless=True, artifact_dir=art_dir)
             cfg = AgentConfig(
                 max_steps=args.max_steps,
                 use_two_brain=not args.no_two_brain,
@@ -266,7 +266,7 @@ def main() -> None:
                 s1_detail=args.s1_detail,
                 s2_detail=args.s2_detail,
             )
-            agent = SkydiveAgent(sess, cfg)
+            agent = SeaWanderAgent(sess, cfg)
             print(f"\n=== [{tid}] {t['url']} ===", flush=True)
             try:
                 res = agent.run(t["url"], t["goal"])

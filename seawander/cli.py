@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""Command-line interface for nefon-skydive (Dual-Mode Desktop + Web CUA runner)."""
+"""Command-line interface for SeaWander (Dual-Mode macOS Desktop + Web Browser CUA runner)."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 
-from .agent_loop import AgentConfig, SkydiveAgent
-from .browser_session import SkydiveBrowserSession
-from .desktop_agent import SkydiveDesktopAgent
-from .desktop_session import SkydiveDesktopSession
+from .agent_loop import AgentConfig, SeaWanderAgent
+from .browser_session import SeaWanderBrowserSession
+from .desktop_agent import SeaWanderDesktopAgent
+from .desktop_session import SeaWanderDesktopSession
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="nefon-skydive: OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA runner for Nefon DeepSeek-V4.1-Flash"
+        description="SeaWander: Dual-Mode macOS Desktop + Web Browser CUA runner for Nefon DeepSeek-V4.1-Flash"
     )
     ap.add_argument("--desktop", action="store_true", help="Run in native macOS Desktop CUA mode (instead of Playwright web mode)")
     ap.add_argument("--app", default="", help="Optional macOS app name to open/focus in --desktop mode (e.g. 'Safari', 'Notes', 'Finder')")
@@ -44,8 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if args.desktop:
-        dsess = SkydiveDesktopSession(artifact_dir=args.artifacts or None)
-        res = SkydiveDesktopAgent(dsess, cfg).run(
+        dsess = SeaWanderDesktopSession(artifact_dir=args.artifacts or None)
+        res = SeaWanderDesktopAgent(dsess, cfg).run(
             goal=args.goal,
             target_app=args.app or None,
             allow_destructive=args.allow_destructive,
@@ -64,14 +63,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.url:
         ap.error("--url is required in Web mode (or pass --desktop for macOS Desktop control)")
 
-    sess = SkydiveBrowserSession(
+    sess = SeaWanderBrowserSession(
         viewport=(1280, 800),
         headless=not args.headed,
         artifact_dir=args.artifacts or None,
         cdp_url=args.cdp_url or None,
     )
     try:
-        res_w = SkydiveAgent(sess, cfg).run(args.url, args.goal)
+        res_w = SeaWanderAgent(sess, cfg).run(args.url, args.goal)
     finally:
         sess.close()
 

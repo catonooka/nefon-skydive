@@ -180,7 +180,7 @@ class Observation:
         return "\n\n".join(sections)
 
 
-class SkydiveBrowserSession:
+class SeaWanderBrowserSession:
     """High-speed Playwright controller with SoM, self-healing actuation, and diff telemetry."""
 
     def __init__(
@@ -194,12 +194,12 @@ class SkydiveBrowserSession:
     ):
         self.viewport = viewport
         if headless is None:
-            env_hl = os.environ.get("SKYDIVE_HEADLESS", "1").strip().lower()
+            env_hl = (os.environ.get("SEAWANDER_HEADLESS") or os.environ.get("SKYDIVE_HEADLESS") or "1").strip().lower()
             self.headless = env_hl not in ("0", "false", "no", "off")
         else:
             self.headless = headless
-        self.cdp_url = cdp_url or os.environ.get("SKYDIVE_CDP_URL", "").strip() or None
-        self.user_data_dir = user_data_dir or os.environ.get("SKYDIVE_USER_DATA_DIR", "").strip() or None
+        self.cdp_url = cdp_url or (os.environ.get("SEAWANDER_CDP_URL") or os.environ.get("SKYDIVE_CDP_URL") or "").strip() or None
+        self.user_data_dir = user_data_dir or (os.environ.get("SEAWANDER_USER_DATA_DIR") or os.environ.get("SKYDIVE_USER_DATA_DIR") or "").strip() or None
         self.artifact_dir = Path(artifact_dir) if artifact_dir else None
         if self.artifact_dir:
             self.artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -295,7 +295,7 @@ class SkydiveBrowserSession:
 
         def on_download(dl: Download) -> None:
             fname = dl.suggested_filename or f"download_{len(self._downloads)+1}"
-            out_dir = self.artifact_dir or Path("/tmp/skydive_downloads")
+            out_dir = self.artifact_dir or Path("/tmp/seawander_downloads")
             out_dir.mkdir(parents=True, exist_ok=True)
             dst = out_dir / fname
             try:
@@ -356,7 +356,7 @@ class SkydiveBrowserSession:
 
     def _ensure_engine(self, page: Page) -> None:
         try:
-            has = page.evaluate("() => Boolean(window.__skydive)")
+            has = page.evaluate("() => Boolean(window.__seawander)")
         except Exception:
             has = False
         if not has:
@@ -514,7 +514,7 @@ class SkydiveBrowserSession:
         # First compute clean visual diff (without overlay!)
         td0 = time.perf_counter()
         try:
-            p.evaluate("() => window.__skydive && window.__skydive.cleanupOverlay()")
+            p.evaluate("() => window.__seawander && window.__seawander.cleanupOverlay()")
         except Exception:
             pass
         clean_gray, clean_im = self._compute_clean_snap(p)
@@ -534,7 +534,7 @@ class SkydiveBrowserSession:
         tm0 = time.perf_counter()
         self._ensure_engine(p)
         raw_dom = p.evaluate(
-            "(opts) => window.__skydive.observeAndMark(opts)",
+            "(opts) => window.__seawander.observeAndMark(opts)",
             {
                 "showMarks": show_marks,
                 "showCanvasGrid": True,
@@ -549,7 +549,7 @@ class SkydiveBrowserSession:
             if cv_regs:
                 raw_dom["elements"].extend(cv_regs)
                 p.evaluate(
-                    "(opts) => window.__skydive.observeAndMark(opts)",
+                    "(opts) => window.__seawander.observeAndMark(opts)",
                     {
                         "showMarks": show_marks,
                         "showCanvasGrid": True,
@@ -653,7 +653,7 @@ class SkydiveBrowserSession:
             if cw >= 120 and ch >= 80:
                 try:
                     # Capture lossless PNG directly from page (with overlay momentarily hidden!)
-                    p.evaluate("() => window.__skydive && window.__skydive.cleanupOverlay()")
+                    p.evaluate("() => window.__seawander && window.__seawander.cleanupOverlay()")
                     png_crop = p.screenshot(type="png", clip={"x": cx0, "y": cy0, "width": cw, "height": ch})
                     canvas_crop_b64 = base64.b64encode(png_crop).decode("ascii")
                 except Exception:
@@ -703,7 +703,7 @@ class SkydiveBrowserSession:
 
         # Remove our SoM overlay before dispatching pointer events so nothing interferes
         try:
-            p.evaluate("() => window.__skydive && window.__skydive.cleanupOverlay()")
+            p.evaluate("() => window.__seawander && window.__seawander.cleanupOverlay()")
         except Exception:
             pass
 
@@ -792,7 +792,7 @@ class SkydiveBrowserSession:
         # Stage 1: Native Playwright locator for top-level non-iframe, non-canvas-region elements
         if meta and not meta.get("framePath") and not meta.get("inShadow") and not meta.get("is_canvas_region"):
             try:
-                loc = p.locator(f'[data-skydive-id="{sid}"]').first
+                loc = p.locator(f'[data-seawander-id="{sid}"]').first
                 loc.click(timeout=2200)
                 return {
                     "ok": True, "action": "click", "id": sid, "method": "pw_locator",
@@ -815,7 +815,7 @@ class SkydiveBrowserSession:
 
         # Stage 3: JS dispatch inside Document / ShadowRoot / Same-Origin Iframe
         self._ensure_engine(p)
-        res = p.evaluate("([id]) => window.__skydive.jsActById(id, 'click', null)", [sid])
+        res = p.evaluate("([id]) => window.__seawander.jsActById(id, 'click', null)", [sid])
         if res.get("ok"):
             res["action"] = "click"
             res["id"] = sid
@@ -832,7 +832,7 @@ class SkydiveBrowserSession:
             except Exception:
                 pass
         self._ensure_engine(p)
-        res = p.evaluate("([id]) => window.__skydive.jsActById(id, 'hover', null)", [sid])
+        res = p.evaluate("([id]) => window.__seawander.jsActById(id, 'hover', null)", [sid])
         return {"ok": True, "action": "hover", "id": sid, "method": "mouse_move+js_hover", "js_ok": res.get("ok", False)}
 
     def _self_healing_fill(
@@ -842,7 +842,7 @@ class SkydiveBrowserSession:
         # Range sliders & date inputs work most reliably via JS native setter + input/change events!
         if meta and meta.get("type") in ("range", "date", "time", "color"):
             self._ensure_engine(p)
-            res = p.evaluate("([id, val]) => window.__skydive.jsActById(id, 'fill', val)", [sid, text])
+            res = p.evaluate("([id, val]) => window.__seawander.jsActById(id, 'fill', val)", [sid, text])
             if res.get("ok"):
                 if press_enter:
                     p.keyboard.press("Enter")
@@ -851,7 +851,7 @@ class SkydiveBrowserSession:
         # Stage 1: Playwright fill for ordinary top-level inputs
         if meta and not meta.get("framePath") and not meta.get("inShadow"):
             try:
-                loc = p.locator(f'[data-skydive-id="{sid}"]').first
+                loc = p.locator(f'[data-seawander-id="{sid}"]').first
                 loc.click(timeout=1800)
                 loc.fill(text, timeout=2200)
                 if press_enter:
@@ -862,7 +862,7 @@ class SkydiveBrowserSession:
 
         # Stage 2: JS React/Vue controlled setter (handles Shadow DOM + Iframes cleanly!)
         self._ensure_engine(p)
-        res = p.evaluate("([id, val]) => window.__skydive.jsActById(id, 'fill', val)", [sid, text])
+        res = p.evaluate("([id, val]) => window.__seawander.jsActById(id, 'fill', val)", [sid, text])
         if res.get("ok"):
             if press_enter:
                 p.keyboard.press("Enter")
@@ -886,12 +886,12 @@ class SkydiveBrowserSession:
         p = self.page
         if meta and meta.get("tag") == "select":
             self._ensure_engine(p)
-            res = p.evaluate("([id, v]) => window.__skydive.jsActById(id, 'select', v)", [sid, val])
+            res = p.evaluate("([id, v]) => window.__seawander.jsActById(id, 'select', v)", [sid, val])
             if res.get("ok"):
                 return {"ok": True, "action": "select", "id": sid, "method": "js_select", "selected": res.get("selected")}
             if not meta.get("framePath") and not meta.get("inShadow"):
                 try:
-                    loc = p.locator(f'[data-skydive-id="{sid}"]').first
+                    loc = p.locator(f'[data-seawander-id="{sid}"]').first
                     try:
                         loc.select_option(label=val, timeout=2000)
                     except Exception:

@@ -1,0 +1,22 @@
+# Standalone DeepSeek Harness (dsh) patch overlay for SeaWander (for `dsh --patch ...`)
+# Auto-reads your dedicated `Nefon` provider endpoint & `NEFON_API_KEY` from `~/.dsh`!
+#
+# Usage:
+#   dsh headless --patch ~/.dsh/patches/seawander.yml --permission-mode danger-full-access "Open Safari and search..."
+- insert:
+    - id: mcp-seawander
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: false
+      config:
+        serverName: seawander
+        transport: stdio
+        command: seawander-mcp
+        args: []
+        env:
+          SEAWANDER_HEADLESS: '0'
+          SEAWANDER_BACKGROUND_MODE: '1'
+          SEAWANDER_SAFE_MODE: '1'
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 30000
+        toolLoading: eager
+        failOnStartupError: false

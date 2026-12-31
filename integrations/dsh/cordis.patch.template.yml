@@ -1,11 +1,11 @@
-# Clean v0.4.0 DeepSeek Harness (`dsh`) profile patch (`~/.dsh/profiles/{web,desktop}/cordis.patch.yml`)
+# Clean DeepSeek Harness (`dsh`) profile patch for Nefon + SeaWander (`~/.dsh/profiles/{web,desktop}/cordis.patch.yml`)
 #
 # - Dedicated custom `Nefon` provider (`llm-pi-ai` -> `providers.nefon`, `apiKeyEnv: NEFON_API_KEY`)
 #   leaving official `DeepSeek API` (`DEEPSEEK_API_KEY`) 100% untouched!
 # - Exactly 2 clean models (`DeepSeek-V4.1-Flash` & `DeepSeek-V4.1-Flash Unbound`) with native
 #   `Off / Low / Medium / High / Max` reasoning effort picker right next to the model name.
-# - `skydive` runs cleanly hidden in the background as a native 1-click toggleable Connector
-#   (`Plugins -> Connectors -> skydive`) and auto-reads `Nefon`'s endpoint & `NEFON_API_KEY` from `~/.dsh`.
+# - `seawander` runs cleanly hidden in the background as a native 1-click toggleable Connector
+#   (`Plugins -> Connectors -> seawander`) and auto-reads `Nefon`'s endpoint & `NEFON_API_KEY` from `~/.dsh`.
 - id: llm-pi-ai
   config:
     providers:
@@ -64,19 +64,19 @@
     maxOutputTokens: 32
     timeoutMs: 30000
 - insert:
-    - id: mcp-server-skydive
+    - id: mcp-server-seawander
       name: '@deepseek-ai/dsh-mcp-manager/server'
       disabled: false
       config:
-        serverName: skydive
+        serverName: seawander
         transport: stdio
-        command: nefon-skydive-mcp
+        command: seawander-mcp
         args: []
         env:
           DSH_PROFILE: web
-          SKYDIVE_HEADLESS: '0'
-          SKYDIVE_BACKGROUND_MODE: '1'
-          SKYDIVE_SAFE_MODE: '1'
+          SEAWANDER_HEADLESS: '0'
+          SEAWANDER_BACKGROUND_MODE: '1'
+          SEAWANDER_SAFE_MODE: '1'
         toolCallTimeoutMs: 180000
         startupTimeoutMs: 30000
         toolLoading: eager

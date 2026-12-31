@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Zero-dependency MCP stdio server for nefon-skydive (Dual-Mode Desktop + Web CUA).
+"""Zero-dependency MCP stdio server for SeaWander (Dual-Mode macOS Desktop + Web Browser CUA).
 
-Plugs directly into DeepSeek Harness (`dsh` via @deepseek-ai/dsh-mcp-client), Claude Code, Cursor, etc.
+Plugs directly into DeepSeek Harness (`dsh` via @deepseek-ai/dsh-mcp-manager/server & dsh-mcp-client), Claude Code, Cursor, etc.
 
 Exposes TWO tightly integrated CUA capabilities powered by your local/remote Nefon DeepSeek-V4.1-Flash:
-  1) Native macOS Desktop Control (OpenAI Skydive / Freefall / OpenSky style):
+  1) Native macOS Desktop Control:
      - `desktop_apps`      — list open macOS apps & check Accessibility / Screen Recording permissions
      - `desktop_observe`   — Retina-accurate screen capture + native AXUIElement Set-of-Mark screenshot
-     - `desktop_act`       — batched Freefall background AXPress + Quartz CGEvent click/type/hotkey/scroll/drag
+     - `desktop_act`       — batched Background AXPress + Quartz CGEvent click/type/hotkey/scroll/drag
      - `desktop_run_task`  — autonomous Two-Brain S1/S2 macOS desktop agent with Safety Gate
-  2) Skyvern 2.0 Web Browser Engine (16/16 = 100%, Shadow DOM + Iframe + Canvas + Multi-Tab):
+  2) Web Browser Engine (16/16 = 100%, Shadow DOM + Iframe + Canvas + Multi-Tab):
      - `navigate`, `observe`, `act`, `extract`, `run_task`, `close`
 """
 
@@ -27,18 +27,18 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from nefon_skydive.agent_loop import AgentConfig, SkydiveAgent
-from nefon_skydive.browser_session import Observation, SkydiveBrowserSession
-from nefon_skydive.desktop_agent import SkydiveDesktopAgent
-from nefon_skydive.desktop_session import DesktopBackend, DesktopObservation, SkydiveDesktopSession
+from seawander.agent_loop import AgentConfig, SeaWanderAgent
+from seawander.browser_session import Observation, SeaWanderBrowserSession
+from seawander.desktop_agent import SeaWanderDesktopAgent
+from seawander.desktop_session import DesktopBackend, DesktopObservation, SeaWanderDesktopSession
 
 
-SERVER_INFO = {"name": "nefon-skydive", "version": "0.4.0"}
+SERVER_INFO = {"name": "seawander", "version": "0.5.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
-    "You have access to `skydive` — a dual-mode Computer-Use Agent (CUA) plugin combining:\n"
-    "1) **macOS Desktop Control (OpenAI Skydive / Freefall style):**\n"
+    "You have access to `seawander` — a dual-mode Computer-Use Agent (CUA) engine combining:\n"
+    "1) **Native macOS Desktop Control:**\n"
     "   - `desktop_apps` to inspect running macOS apps & permissions.\n"
     "   - `desktop_observe` to capture the live macOS screen with numbered Set-of-Mark badges `[1], [2]...` "
     "from the native Accessibility Tree (or pink logical coordinate grid when needed).\n"
@@ -46,7 +46,7 @@ SERVER_INSTRUCTIONS = (
     "`fill`, `type`, `hotkey`, `scroll`, `drag`, `wait`). Uses zero-mouse-hijack Background `AXPress` when "
     "supported and enforces a Safety Gate on destructive actions (delete/pay/format).\n"
     "   - `desktop_run_task` to delegate a multi-step macOS desktop workflow to the fast Two-Brain S1/S2 loop.\n"
-    "2) **Skyvern 2.0 Web Browser Automation (Playwright, Shadow DOM + Iframe + Canvas + Multi-Tab):**\n"
+    "2) **Web Browser Automation (Playwright, Shadow DOM + Iframe + Canvas + Multi-Tab):**\n"
     "   - `navigate`, `observe`, `act`, `extract`, `close` for step-by-step web control.\n"
     "   - `run_task` for autonomous multi-step web workflows (forms, pagination, modals, Shadow DOM, iframes, canvas).\n"
     "Choose Desktop tools when operating native macOS apps (Finder, Chrome, Safari, Slack, VS Code, Notes, Settings, "
@@ -56,7 +56,7 @@ SERVER_INSTRUCTIONS = (
 
 
 TOOLS = [
-    # ---- Native macOS Desktop (OpenAI Skydive / Freefall / OpenSky) ----
+    # ---- Native macOS Desktop ----
     {
         "name": "desktop_apps",
         "description": "List open GUI applications on macOS (marking the active frontmost app) and check macOS Accessibility & Screen Recording permissions.",
@@ -81,9 +81,9 @@ TOOLS = [
     {
         "name": "desktop_act",
         "description": (
-            "Execute 1 to 8 batched macOS desktop actions with Freefall Background Mode (AXPress/AXSetValue without "
+            "Execute 1 to 8 batched macOS desktop actions with Background Mode (AXPress/AXSetValue without "
             "hijacking the mouse where supported), Quartz CGEvent self-healing fallback, Unicode/Vietnamese typing, "
-            "and OpenSky Safety Gate. Supported actions: open_app(app), focus_app(app), click(id, clicks?, button?, mode?), "
+            "and Safety Gate. Supported actions: open_app(app), focus_app(app), click(id, clicks?, button?, mode?), "
             "click_xy(x, y, clicks?, button?), fill(id, text, press_enter?, clear_first?), type(text, press_enter?), "
             "hotkey(keys), scroll(direction, amount?, x?, y?), drag(x1, y1, x2, y2, duration_ms?), wait(ms)."
         ),
@@ -138,7 +138,7 @@ TOOLS = [
     {
         "name": "desktop_run_task",
         "description": (
-            "Run an autonomous OpenAI-Skydive-style Two-Brain macOS Desktop workflow using Nefon DeepSeek-V4.1-Flash "
+            "Run an autonomous SeaWander Two-Brain macOS Desktop workflow using Nefon DeepSeek-V4.1-Flash "
             "(S1 Fast Actor ~409ms vision + S2 Deliberate Planner/Recovery/Validator) with Safety Gate protection."
         ),
         "inputSchema": {
@@ -152,10 +152,10 @@ TOOLS = [
             "required": ["goal"],
         },
     },
-    # ---- Skyvern 2.0 Web Browser Engine (Playwright) ----
+    # ---- Web Browser Engine (Playwright) ----
     {
         "name": "navigate",
-        "description": "Open a URL in the Skydive Playwright browser and return an annotated Set-of-Mark screenshot + compact interactive DOM tree (piercing Shadow DOM & same-origin iframes).",
+        "description": "Open a URL in the SeaWander Playwright browser and return an annotated Set-of-Mark screenshot + compact interactive DOM tree (piercing Shadow DOM & same-origin iframes).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -231,7 +231,7 @@ TOOLS = [
     },
     {
         "name": "run_task",
-        "description": "Run an autonomous Skyvern 2.0 + Skydive Two-Brain web browser workflow from url to achieve goal, with automatic modal handling, Shadow/Iframe/Canvas grounding, loop recovery, and Validator verification.",
+        "description": "Run an autonomous SeaWander Two-Brain web browser workflow from url to achieve goal, with automatic modal handling, Shadow/Iframe/Canvas grounding, loop recovery, and Validator verification.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -244,7 +244,7 @@ TOOLS = [
     },
     {
         "name": "close",
-        "description": "Close the active Skydive Playwright browser session and free resources.",
+        "description": "Close the active SeaWander Playwright browser session and free resources.",
         "inputSchema": {"type": "object", "properties": {}},
     },
 ]
@@ -257,19 +257,19 @@ def _env_flag(name: str, default: bool) -> bool:
     return raw.strip().lower() not in ("0", "false", "no", "off")
 
 
-class SkydiveMcpServer:
+class SeaWanderMcpServer:
     def __init__(self, desktop_backend: DesktopBackend | None = None) -> None:
-        art_dir = os.environ.get("SKYDIVE_ARTIFACT_DIR") or None
-        self.session = SkydiveBrowserSession(
+        art_dir = os.environ.get("SEAWANDER_ARTIFACT_DIR") or os.environ.get("SKYDIVE_ARTIFACT_DIR") or None
+        self.session = SeaWanderBrowserSession(
             viewport=(1280, 800),
-            headless=_env_flag("SKYDIVE_HEADLESS", True),
+            headless=_env_flag("SEAWANDER_HEADLESS", _env_flag("SKYDIVE_HEADLESS", True)),
             artifact_dir=art_dir,
         )
-        self.desktop = SkydiveDesktopSession(
+        self.desktop = SeaWanderDesktopSession(
             backend=desktop_backend,
             artifact_dir=art_dir,
-            background_mode=_env_flag("SKYDIVE_BACKGROUND_MODE", True),
-            safe_mode=_env_flag("SKYDIVE_SAFE_MODE", True),
+            background_mode=_env_flag("SEAWANDER_BACKGROUND_MODE", _env_flag("SKYDIVE_BACKGROUND_MODE", True)),
+            safe_mode=_env_flag("SEAWANDER_SAFE_MODE", _env_flag("SKYDIVE_SAFE_MODE", True)),
         )
 
     def _obs_blocks(self, obs: Observation, prefix: str = "") -> list[dict[str, Any]]:
@@ -324,7 +324,7 @@ class SkydiveMcpServer:
             if name == "desktop_run_task":
                 # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
                 cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
-                agent = SkydiveDesktopAgent(self.desktop, cfg)
+                agent = SeaWanderDesktopAgent(self.desktop, cfg)
                 res = agent.run(
                     goal=str(args["goal"]),
                     target_app=args.get("target_app") or None,
@@ -405,7 +405,7 @@ class SkydiveMcpServer:
             if name == "run_task":
                 # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
                 cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
-                agent = SkydiveAgent(self.session, cfg)
+                agent = SeaWanderAgent(self.session, cfg)
                 res = agent.run(str(args["url"]), str(args["goal"]))
                 blocks = [
                     {
@@ -440,7 +440,7 @@ class SkydiveMcpServer:
 
             if name == "close":
                 self.session.close()
-                return [{"type": "text", "text": "Skydive browser session closed."}], False
+                return [{"type": "text", "text": "SeaWander browser session closed."}], False
 
             return [{"type": "text", "text": f"Unknown tool: {name}"}], True
         except Exception as e:
@@ -510,7 +510,7 @@ class SkydiveMcpServer:
 
 
 def main() -> None:
-    SkydiveMcpServer().serve_stdio()
+    SeaWanderMcpServer().serve_stdio()
 
 
 if __name__ == "__main__":

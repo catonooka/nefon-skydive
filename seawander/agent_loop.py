@@ -1,11 +1,11 @@
-"""Skydive + Skyvern 2.0 Two-Brain Autonomous Browser Agent Loop.
+"""SeaWander Two-Brain Autonomous Browser Agent Loop.
 
 Combines:
   - System-1 Fast Actor: deepseek-v4.1-flash (`enable_thinking=False`) + `detail="low"` + GaaD-lite JSON schema + action batching
   - System-2 Deliberate Planner/Recovery/Validator: deepseek-v4.1-flash (`enable_thinking=True`) + `detail="high"` OCR
   - Stagnation/loop detection with automatic S1 -> S2 escalation
   - Working memory compaction (keeps latest screenshot + compact history deltas)
-  - Post-completion Skyvern Validator gate against live DOM + screenshot
+  - Post-completion SeaWander Validator gate against live DOM + screenshot
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .browser_session import Observation, SkydiveBrowserSession
+from .browser_session import Observation, SeaWanderBrowserSession
 from .dsh_config import normalize_base_url, resolve_connection
 
 
@@ -66,7 +66,7 @@ ACTION_SCHEMA: dict[str, Any] = {
 }
 
 
-ACTOR_SYSTEM_PROMPT = """You are Skydive-Actor, a precision visual browser automation agent powered by DeepSeek-V4.1-Flash.
+ACTOR_SYSTEM_PROMPT = """You are SeaWander-Actor, a precision visual browser automation agent powered by DeepSeek-V4.1-Flash.
 You receive:
 1) An annotated screenshot with numbered Set-of-Mark bounding boxes ([1], [2], ...).
    - Green badges = buttons, Orange = inputs/selects/checkboxes/sliders, Purple = menus/tabs/options, Blue = links.
@@ -91,7 +91,7 @@ CRITICAL EXECUTION RULES:
 Respond ONLY with valid JSON matching the schema."""
 
 
-VALIDATOR_SYSTEM_PROMPT = """You are Skyvern-Validator, a strict completion auditor.
+VALIDATOR_SYSTEM_PROMPT = """You are SeaWander-Validator, a strict completion auditor.
 Given the user's original goal, the agent's proposed `final_answer`, working memory, action trace, and the CURRENT live screenshot + DOM state:
 Verify whether EVERY requirement of the goal is genuinely complete and factually accurate according to the live page/memory.
 - If a form was supposed to be submitted, verify a confirmation status message or updated state is actually visible (not a validation error!).
@@ -199,10 +199,10 @@ def _extract_json_obj(text: str) -> dict[str, Any]:
     raise ValueError(f"Could not parse JSON from model output: {text[:240]!r}")
 
 
-class SkydiveAgent:
-    """Two-Brain Skydive + Skyvern 2.0 autonomous web agent."""
+class SeaWanderAgent:
+    """Two-Brain SeaWander autonomous web agent."""
 
-    def __init__(self, session: SkydiveBrowserSession, cfg: AgentConfig | None = None):
+    def __init__(self, session: SeaWanderBrowserSession, cfg: AgentConfig | None = None):
         self.session = session
         self.cfg = cfg or AgentConfig()
         conn = resolve_connection(
@@ -242,7 +242,7 @@ class SkydiveAgent:
         data = json.dumps(payload).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "nefon-skydive/0.4",
+            "User-Agent": "seawander/0.5",
         }
         if self.cfg.api_key:
             headers["Authorization"] = f"Bearer {self.cfg.api_key}"
@@ -341,7 +341,7 @@ class SkydiveAgent:
         return False, "s1_fast"
 
     def _can_fast_validate(self, goal: str, obs: Observation, proposed_ans: str) -> tuple[bool, str]:
-        """Skydive Smart Fast-Validator: 0ms deterministic confirmation when DOM explicitly proves completion."""
+        """SeaWander Smart Fast-Validator: 0ms deterministic confirmation when DOM explicitly proves completion."""
         if not self.cfg.smart_fast_validator:
             return False, ""
         g_lo = goal.lower()
@@ -411,7 +411,7 @@ class SkydiveAgent:
             msgs,
             model=self.cfg.s2_model,
             schema=VALIDATOR_SCHEMA,
-            schema_name="skyvern_validator",
+            schema_name="seawander_validator",
             enable_thinking=True,
             effort="low",
             max_tokens=1024,
@@ -458,7 +458,7 @@ class SkydiveAgent:
                     msgs,
                     model=model,
                     schema=ACTION_SCHEMA,
-                    schema_name="skydive_action",
+                    schema_name="seawander_action",
                     enable_thinking=enable_thinking,
                     effort=self.cfg.s2_effort if use_s2 else None,
                     max_tokens=1400 if use_s2 else 512,

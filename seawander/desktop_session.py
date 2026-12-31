@@ -1,12 +1,12 @@
-"""macOS / Cross-Platform Desktop CUA Engine (OpenAI Skydive + Freefall + OpenSky architecture).
+"""SeaWander macOS / Cross-Platform Desktop CUA Engine.
 
 Provides:
   - Native macOS screen capture with exact Retina (2x/3x) logical coordinate mapping
   - Native macOS Accessibility Tree (AXUIElement) extraction across active apps, dialogs, and menu bars
   - Color-coded non-overlapping Set-of-Mark (SoM) overlays + automatic coordinate grid fallback
-  - Freefall-style Background Mode (AXPress / AXSetValue without stealing the mouse cursor)
+  - Background Mode (AXPress / AXSetValue without stealing the mouse cursor)
     with automatic self-healing fallback to Quartz CGEvent mouse/keyboard/Unicode/hotkey actuation
-  - OpenSky-style Safety Gate blocking destructive clicks (Delete/Pay/Empty Trash/Format) unless approved
+  - Safety Gate blocking destructive clicks (Delete/Pay/Empty Trash/Format) unless approved
   - Pixel + Accessibility DOM delta feedback for Two-Brain S1/S2 closed-loop execution
 """
 
@@ -32,7 +32,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 # ---------------------------------------------------------------------------
-# Safety Gate patterns (OpenSky Click-Approval style)
+# Safety Gate patterns (destructive UI click guard)
 # ---------------------------------------------------------------------------
 
 DESTRUCTIVE_LABEL_RE = re.compile(
@@ -333,7 +333,7 @@ def _try_import_macos() -> dict[str, Any]:
 
 
 class MacOSDesktopBackend(DesktopBackend):
-    """Native macOS Skydive backend using Quartz + AppKit + AXUIElement (zero mouse hijack where AX works)."""
+    """Native macOS SeaWander backend using Quartz + AppKit + AXUIElement (zero mouse hijack where AX works)."""
 
     name = "macOS"
 
@@ -885,7 +885,7 @@ class UnsupportedDesktopBackend(DesktopBackend):
             "screen_recording": False,
             "warnings": [
                 f"Native desktop CUA is designed for macOS (current OS: {platform.system()}). "
-                "Use the Web Browser tools (navigate/observe/act/run_task) on Linux, or run nefon-skydive locally on your MacBook for full macOS Desktop control."
+                "Use the Web Browser tools (navigate/observe/act/run_task) on Linux, or run seawander locally on your MacBook for full macOS Desktop control."
             ],
         }
 
@@ -1022,8 +1022,8 @@ def _annotate_desktop_image(
     return out
 
 
-class SkydiveDesktopSession:
-    """OpenAI Skydive-style native macOS desktop perception & self-healing controller."""
+class SeaWanderDesktopSession:
+    """SeaWander native macOS desktop perception & self-healing controller."""
 
     def __init__(
         self,

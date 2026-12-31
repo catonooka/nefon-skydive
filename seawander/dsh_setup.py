@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Non-destructive DeepSeek Harness (`dsh`) configurator & live ON/OFF toggle (`nefon-skydive-setup` / `nefon-skydive-toggle`).
+"""Non-destructive DeepSeek Harness (`dsh`) configurator & live ON/OFF toggle (`seawander-setup` / `seawander-toggle`).
 
-Clean v0.4.0 Architecture (Dedicated `Nefon` Provider · 2 Clean Models · Hidden Toggleable Skydive):
+Clean SeaWander Architecture (Dedicated `Nefon` Provider · 2 Clean Models · Hidden Toggleable SeaWander):
   - Registers a dedicated custom provider **`Nefon`** via `@deepseek-ai/dsh-llm-pi-ai` (`providers.nefon`,
     `api: openai-completions`, `baseURL: <url>/v1`, `apiKeyEnv: NEFON_API_KEY`).
     Leaves official **DeepSeek API** (`llm-deepseek` / `DEEPSEEK_API_KEY`) 100% untouched — ZERO key collision!
   - Exposes **EXACTLY 2 models** under `Nefon` (each with native `Off / Low / Medium / High / Max` effort selector):
       1. `DeepSeek-V4.1-Flash` (`deepseek-v4.1-flash`) — normal mode (with Layer-1 Auto-CoT on `Low`)
       2. `DeepSeek-V4.1-Flash Unbound` (`deepseek-v4.1-flash-unbound`) — Unbound runtime switch mode
-  - Keeps **Skydive** cleanly hidden in the background as a toggleable Connector (`Plugins -> Connectors -> skydive`
+  - Keeps **SeaWander** cleanly hidden in the background as a toggleable Connector (`Plugins -> Connectors -> seawander`
     with 1-click ON/OFF switch, `Test connection`, `Edit`), auto-reading `Nefon`'s single endpoint + `NEFON_API_KEY`
     live from `~/.dsh` so it works identically regardless of which model you select in `dsh`.
-  - Clean migration: automatically removes stale v0.2/v0.3 `llm-deepseek` overrides that pointed to Nefon,
+  - Clean migration: automatically removes legacy `llm-deepseek` Nefon overrides and previous `skydive` connector rows,
     restoring official `DeepSeek API` to clean defaults while preserving all other user plugins & providers!
 """
 
@@ -36,13 +36,15 @@ from .dsh_config import (
     to_openai_v1_url,
 )
 
+_CONNECTOR_IDS = ("mcp-server-seawander", "mcp-seawander", "mcp-server-skydive", "mcp-skydive")
+
 
 def _default_mcp_command() -> str:
     # Stay inside the active venv's bin/ directory — do NOT .resolve() sys.executable (which follows the venv symlink!)
-    cand = Path(sys.executable).parent / "nefon-skydive-mcp"
+    cand = Path(sys.executable).parent / "seawander-mcp"
     if cand.exists():
         return str(cand)
-    found = shutil.which("nefon-skydive-mcp")
+    found = shutil.which("seawander-mcp")
     if found:
         return found
     return str(cand)
@@ -137,7 +139,7 @@ def _upsert_top_entry(entries: list[Any], entry: dict[str, Any]) -> None:
 
 
 def _cleanup_legacy_nefon_deepseek_override(entries: list[Any]) -> bool:
-    """Remove stale v0.2/v0.3 `llm-deepseek` entries that injected Nefon models into official DeepSeek API.
+    """Remove stale `llm-deepseek` entries that injected Nefon models into official DeepSeek API.
 
     Preserves `llm-deepseek` untouched if the user configured it for their own real DeepSeek Cloud endpoint.
     """
@@ -160,22 +162,23 @@ def _cleanup_legacy_nefon_deepseek_override(entries: list[Any]) -> bool:
     return removed
 
 
-def _remove_legacy_skydive_entries(entries: list[Any]) -> None:
-    """Remove duplicate `mcp-skydive` / `mcp-server-skydive` / `mcp-manager.servers.skydive` rows."""
+def _remove_legacy_connector_entries(entries: list[Any]) -> None:
+    """Remove duplicate or legacy SeaWander / pre-rename connector entries so we keep ONE canonical row."""
     cleaned: list[Any] = []
     for item in entries:
         if isinstance(item, dict) and isinstance(item.get("insert"), list):
             kept = [
                 sub
                 for sub in item["insert"]
-                if not (isinstance(sub, dict) and sub.get("id") in ("mcp-skydive", "mcp-server-skydive"))
+                if not (isinstance(sub, dict) and sub.get("id") in _CONNECTOR_IDS)
             ]
             if kept:
                 item["insert"] = kept
                 cleaned.append(item)
         elif isinstance(item, dict) and item.get("id") == "mcp-manager" and isinstance(item.get("config"), dict):
             servers = item["config"].get("servers")
-            if isinstance(servers, dict) and "skydive" in servers:
+            if isinstance(servers, dict):
+                servers.pop("seawander", None)
                 servers.pop("skydive", None)
                 if not servers:
                     item["config"].pop("servers", None)
@@ -189,16 +192,16 @@ def _remove_legacy_skydive_entries(entries: list[Any]) -> None:
     entries[:] = cleaned
 
 
-def _build_skydive_env(profile: str, headless: bool, artifact_dir: str) -> dict[str, str]:
-    # Zero duplicate URL or API key here — Skydive reads them live from ~/.dsh (Nefon provider + NEFON_API_KEY)!
+def _build_seawander_env(profile: str, headless: bool, artifact_dir: str) -> dict[str, str]:
+    # Zero duplicate URL or API key here — SeaWander reads them live from ~/.dsh (Nefon provider + NEFON_API_KEY)!
     env = {
         "DSH_PROFILE": profile,
-        "SKYDIVE_HEADLESS": "1" if headless else "0",
-        "SKYDIVE_BACKGROUND_MODE": "1",
-        "SKYDIVE_SAFE_MODE": "1",
+        "SEAWANDER_HEADLESS": "1" if headless else "0",
+        "SEAWANDER_BACKGROUND_MODE": "1",
+        "SEAWANDER_SAFE_MODE": "1",
     }
     if artifact_dir:
-        env["SKYDIVE_ARTIFACT_DIR"] = artifact_dir
+        env["SEAWANDER_ARTIFACT_DIR"] = artifact_dir
     return env
 
 
@@ -215,7 +218,7 @@ def configure_profile(
     attach_only: bool = False,
     disable_cloud_account: bool = True,
 ) -> Path:
-    """Non-destructively configure a `dsh` profile with dedicated `Nefon` provider (2 models) + toggleable Skydive."""
+    """Non-destructively configure a `dsh` profile with dedicated `Nefon` provider (2 models) + toggleable SeaWander."""
     home = dsh_home or resolve_dsh_home()
     pdir = home / "profiles" / profile
     pdir.mkdir(parents=True, exist_ok=True)
@@ -230,7 +233,7 @@ def configure_profile(
     if headless is None:
         headless = platform.system() != "Darwin"
     cmd = mcp_command or _default_mcp_command()
-    art = artifact_dir or str(Path.home() / ".nefon-skydive" / "artifacts")
+    art = artifact_dir or str(Path.home() / ".seawander" / "artifacts")
 
     # 1. Configure dedicated custom `Nefon` provider under `llm-pi-ai` (never overrides official `DeepSeek API`!)
     if not attach_only and base_url:
@@ -273,9 +276,9 @@ def configure_profile(
                 },
             )
 
-    # 2. Mount hidden, cleanly toggleable Skydive MCP Connector (`Plugins -> Connectors -> skydive`)
-    skydive_env = _build_skydive_env(profile, headless=headless, artifact_dir=art)
-    _remove_legacy_skydive_entries(entries)
+    # 2. Mount hidden, cleanly toggleable SeaWander MCP Connector (`Plugins -> Connectors -> seawander`)
+    seawander_env = _build_seawander_env(profile, headless=headless, artifact_dir=art)
+    _remove_legacy_connector_entries(entries)
 
     if profile != "headless":
         pkg_path = pdir / "package.json"
@@ -294,15 +297,15 @@ def configure_profile(
         {
             "insert": [
                 {
-                    "id": "mcp-server-skydive",
+                    "id": "mcp-server-seawander",
                     "name": plugin_name,
                     "disabled": not enabled,
                     "config": {
-                        "serverName": "skydive",
+                        "serverName": "seawander",
                         "transport": "stdio",
                         "command": cmd,
                         "args": [],
-                        "env": skydive_env,
+                        "env": seawander_env,
                         "toolCallTimeoutMs": 180000,
                         "startupTimeoutMs": 30000,
                         "toolLoading": "eager",
@@ -316,8 +319,8 @@ def configure_profile(
     return pfile
 
 
-def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[str, Any]]:
-    """Inspect Skydive enabled/disabled state & Nefon endpoint across all existing dsh profiles."""
+def get_seawander_profile_status(dsh_home: Path | None = None) -> dict[str, dict[str, Any]]:
+    """Inspect SeaWander enabled/disabled state & Nefon endpoint across all existing dsh profiles."""
     home = dsh_home or resolve_dsh_home()
     profiles_dir = home / "profiles"
     out: dict[str, dict[str, Any]] = {}
@@ -336,8 +339,8 @@ def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[s
         api_key_env = "NEFON_API_KEY"
         provider_id = ""
         model_count = 0
-        skydive_mode = "not_configured"
-        skydive_enabled: bool | None = None
+        sw_mode = "not_configured"
+        sw_enabled: bool | None = None
 
         for item in entries:
             if not isinstance(item, dict):
@@ -358,28 +361,30 @@ def get_skydive_profile_status(dsh_home: Path | None = None) -> dict[str, dict[s
                 model_count = len(item["config"].get("models") or [])
             elif item.get("id") == "mcp-manager" and isinstance(item.get("config"), dict):
                 servers = item["config"].get("servers") or {}
-                if isinstance(servers, dict) and isinstance(servers.get("skydive"), dict):
-                    skydive_mode = "mcp-manager (UI toggle)"
-                    skydive_enabled = bool(servers["skydive"].get("enabled", True))
+                if isinstance(servers, dict):
+                    for key in ("seawander", "skydive"):
+                        if isinstance(servers.get(key), dict):
+                            sw_mode = "mcp-manager (UI toggle)"
+                            sw_enabled = bool(servers[key].get("enabled", True))
             elif isinstance(item.get("insert"), list):
                 for sub in item["insert"]:
-                    if isinstance(sub, dict) and sub.get("id") in ("mcp-skydive", "mcp-server-skydive"):
-                        skydive_mode = "Connectors UI toggle" if pdir.name != "headless" else "mcp-client"
-                        skydive_enabled = not bool(sub.get("disabled", False))
+                    if isinstance(sub, dict) and sub.get("id") in _CONNECTOR_IDS:
+                        sw_mode = "Connectors UI toggle" if pdir.name != "headless" else "mcp-client"
+                        sw_enabled = not bool(sub.get("disabled", False))
 
         out[pdir.name] = {
             "provider": provider_id or "none",
             "base_url": base_url,
             "api_key_env": api_key_env,
             "model_count": model_count,
-            "mode": skydive_mode,
-            "enabled": skydive_enabled,
+            "mode": sw_mode,
+            "enabled": sw_enabled,
         }
     return out
 
 
-def set_skydive_enabled(enabled: bool, profiles: list[str] | None = None, dsh_home: Path | None = None) -> list[str]:
-    """Toggle Skydive ON/OFF across dsh profiles cleanly (preserving all other config)."""
+def set_seawander_enabled(enabled: bool, profiles: list[str] | None = None, dsh_home: Path | None = None) -> list[str]:
+    """Toggle SeaWander ON/OFF across dsh profiles cleanly (preserving all other config)."""
     home = dsh_home or resolve_dsh_home()
     profiles_dir = home / "profiles"
     if not profiles_dir.is_dir():
@@ -399,12 +404,14 @@ def set_skydive_enabled(enabled: bool, profiles: list[str] | None = None, dsh_ho
                 continue
             if item.get("id") == "mcp-manager" and isinstance(item.get("config"), dict):
                 servers = item["config"].get("servers")
-                if isinstance(servers, dict) and isinstance(servers.get("skydive"), dict):
-                    servers["skydive"]["enabled"] = bool(enabled)
-                    changed = True
+                if isinstance(servers, dict):
+                    for key in ("seawander", "skydive"):
+                        if isinstance(servers.get(key), dict):
+                            servers[key]["enabled"] = bool(enabled)
+                            changed = True
             elif isinstance(item.get("insert"), list):
                 for sub in item["insert"]:
-                    if isinstance(sub, dict) and sub.get("id") in ("mcp-skydive", "mcp-server-skydive"):
+                    if isinstance(sub, dict) and sub.get("id") in _CONNECTOR_IDS:
                         sub["disabled"] = not bool(enabled)
                         changed = True
         if changed:
@@ -415,18 +422,18 @@ def set_skydive_enabled(enabled: bool, profiles: list[str] | None = None, dsh_ho
 
 def setup_main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Configure DeepSeek Harness (dsh) with dedicated Nefon provider (2 clean models) + toggleable Skydive Connector"
+        description="Configure DeepSeek Harness (dsh) with dedicated Nefon provider (2 clean models) + toggleable SeaWander Connector"
     )
     ap.add_argument("--base-url", default="", help="Nefon server URL (e.g. https://nefon.example.com)")
     ap.add_argument("--api-key", default="", help="Nefon API key (stored once in ~/.dsh/.credentials.yaml as NEFON_API_KEY)")
     ap.add_argument("--api-key-env", default="NEFON_API_KEY", help="Credential ref name (default: NEFON_API_KEY)")
     ap.add_argument("--profiles", default="web,headless", help="Comma-separated dsh profiles to configure (auto-includes desktop if present)")
-    ap.add_argument("--mcp-command", default="", help="Path to nefon-skydive-mcp executable")
+    ap.add_argument("--mcp-command", default="", help="Path to seawander-mcp executable")
     ap.add_argument("--headless", action="store_true", help="Run Playwright browser headless")
     ap.add_argument("--headed", action="store_true", help="Run Playwright browser visible (default on macOS)")
-    ap.add_argument("--attach-only", action="store_true", help="Only attach toggleable Skydive Connector; keep existing LLM providers untouched")
+    ap.add_argument("--attach-only", action="store_true", help="Only attach toggleable SeaWander Connector; keep existing LLM providers untouched")
     ap.add_argument("--keep-cloud-account", action="store_true", help="Keep DeepSeek Cloud Account provider enabled")
-    ap.add_argument("--disabled", action="store_true", help="Install Skydive initially toggled OFF")
+    ap.add_argument("--disabled", action="store_true", help="Install SeaWander initially toggled OFF")
     ap.add_argument("--dsh-home", default="", help="Override DSH_HOME directory")
     args = ap.parse_args(argv)
 
@@ -435,7 +442,7 @@ def setup_main(argv: list[str] | None = None) -> int:
     if (home / "profiles" / "desktop").is_dir() and "desktop" not in profs:
         profs.append("desktop")
 
-    # Clean up orphan `tui` directory from earlier v0.2.0 if unbootstrapped
+    # Clean up orphan `tui` directory if unbootstrapped
     tui_dir = home / "profiles" / "tui"
     if tui_dir.is_dir() and not (tui_dir / "package.json").exists():
         shutil.rmtree(tui_dir, ignore_errors=True)
@@ -471,25 +478,29 @@ def setup_main(argv: list[str] | None = None) -> int:
             disable_cloud_account=not args.keep_cloud_account,
         )
         mode_lbl = "Plugins -> Connectors 1-click UI toggle" if prof != "headless" else "mcp-client"
-        print(f"[OK] Configured {pf} (provider=Nefon [2 models], {mode_lbl}, skydive={'OFF' if args.disabled else 'ON'})")
+        print(f"[OK] Configured {pf} (provider=Nefon [2 models], {mode_lbl}, seawander={'OFF' if args.disabled else 'ON'})")
 
-    # Also update standalone patch file ~/.dsh/patches/skydive.yml for manual --patch use
+    # Update standalone patch file ~/.dsh/patches/seawander.yml & clean up pre-rename skydive.yml
     patch_dir = home / "patches"
     patch_dir.mkdir(parents=True, exist_ok=True)
+    stale_patch = patch_dir / "skydive.yml"
+    if stale_patch.exists():
+        stale_patch.unlink(missing_ok=True)
+
     cmd = args.mcp_command or _default_mcp_command()
     is_hl = hl if hl is not None else (platform.system() != "Darwin")
     patch_doc = [
         {
             "insert": [
                 {
-                    "id": "mcp-skydive",
+                    "id": "mcp-seawander",
                     "name": "@deepseek-ai/dsh-mcp-client",
                     "config": {
-                        "serverName": "skydive",
+                        "serverName": "seawander",
                         "transport": "stdio",
                         "command": cmd,
                         "args": [],
-                        "env": _build_skydive_env("web", headless=is_hl, artifact_dir=str(Path.home() / ".nefon-skydive" / "artifacts")),
+                        "env": _build_seawander_env("web", headless=is_hl, artifact_dir=str(Path.home() / ".seawander" / "artifacts")),
                         "toolCallTimeoutMs": 180000,
                         "startupTimeoutMs": 30000,
                         "toolLoading": "eager",
@@ -499,13 +510,13 @@ def setup_main(argv: list[str] | None = None) -> int:
             ]
         }
     ]
-    (patch_dir / "skydive.yml").write_text(dump_yaml_safe(patch_doc), encoding="utf-8")
+    (patch_dir / "seawander.yml").write_text(dump_yaml_safe(patch_doc), encoding="utf-8")
     return 0
 
 
 def toggle_main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Toggle nefon-skydive ON or OFF flexibly across DeepSeek Harness (dsh) profiles")
-    ap.add_argument("action", choices=["on", "off", "status"], help="Turn Skydive ON, OFF, or inspect status")
+    ap = argparse.ArgumentParser(description="Toggle SeaWander ON or OFF flexibly across DeepSeek Harness (dsh) profiles")
+    ap.add_argument("action", choices=["on", "off", "status"], help="Turn SeaWander ON, OFF, or inspect status")
     ap.add_argument("--profile", default="", help="Optional single profile name (default: all configured profiles)")
     ap.add_argument("--dsh-home", default="", help="Override DSH_HOME directory")
     args = ap.parse_args(argv)
@@ -515,23 +526,23 @@ def toggle_main(argv: list[str] | None = None) -> int:
 
     if args.action in ("on", "off"):
         target_state = args.action == "on"
-        updated = set_skydive_enabled(target_state, profiles=profs, dsh_home=home)
+        updated = set_seawander_enabled(target_state, profiles=profs, dsh_home=home)
         if updated:
-            print(f"[OK] Skydive turned {'ON' if target_state else 'OFF'} in profiles: {', '.join(updated)}")
+            print(f"[OK] SeaWander turned {'ON' if target_state else 'OFF'} in profiles: {', '.join(updated)}")
             print("     (dsh web / Desktop hot-reloads Connectors live — no restart needed!)")
         else:
-            print("[WARN] No configured dsh profiles found with skydive. Run `nefon-skydive-setup` first.")
+            print("[WARN] No configured dsh profiles found with SeaWander. Run `seawander-setup` first.")
             return 1
 
     conn = resolve_connection(dsh_home=home)
-    statuses = get_skydive_profile_status(dsh_home=home)
-    print(f"Nefon Provider  : {conn.provider_id}  ->  {conn.base_url} ({conn.url_source})")
-    print(f"Nefon API Key   : {'configured' if conn.api_key else 'NOT SET'} ({conn.key_source}, ref={conn.api_key_env})")
-    print(f"Skydive Model   : {conn.s1_model} (S1: no-think+low | S2: think+high)")
+    statuses = get_seawander_profile_status(dsh_home=home)
+    print(f"Nefon Provider   : {conn.provider_id}  ->  {conn.base_url} ({conn.url_source})")
+    print(f"Nefon API Key    : {'configured' if conn.api_key else 'NOT SET'} ({conn.key_source}, ref={conn.api_key_env})")
+    print(f"SeaWander Model  : {conn.s1_model} (S1: no-think+low | S2: think+high)")
     for pname, info in statuses.items():
         st = "ON" if info["enabled"] is True else ("OFF" if info["enabled"] is False else "NOT ATTACHED")
         print(
             f"  - profile `{pname}`: provider={info['provider']} ({info['model_count']} models) "
-            f"| skydive={st} [{info['mode']}] | baseURL={info['base_url'] or '(default)'}"
+            f"| seawander={st} [{info['mode']}] | baseURL={info['base_url'] or '(default)'}"
         )
     return 0

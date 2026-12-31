@@ -3,16 +3,16 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nefon-skydive"
-version = "0.4.0"
-description = "OpenAI-Skydive macOS Desktop + Skyvern 2.0 Web CUA engine & DeepSeek Harness (dsh) plugin — dedicated Nefon provider (2 clean models) + hidden toggleable Skydive Connector"
+name = "seawander"
+version = "0.5.0"
+description = "SeaWander — macOS Desktop + Web Browser Computer-Use Agent (CUA) engine & DeepSeek Harness (dsh) plugin for Nefon DeepSeek-V4.1-Flash"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
   { name = "catonooka" },
 ]
-keywords = ["cua", "computer-use", "skydive", "skyvern", "mcp", "deepseek", "dsh", "nefon", "macos", "playwright"]
+keywords = ["seawander", "cua", "computer-use", "mcp", "deepseek", "dsh", "nefon", "macos", "playwright"]
 dependencies = [
   "numpy>=1.24",
   "pillow>=10.0",
@@ -24,19 +24,19 @@ dependencies = [
 ]
 
 [project.scripts]
-nefon-skydive = "nefon_skydive.cli:main"
-nefon-skydive-mcp = "nefon_skydive.mcp_server:main"
-nefon-skydive-setup = "nefon_skydive.dsh_setup:setup_main"
-nefon-skydive-toggle = "nefon_skydive.dsh_setup:toggle_main"
-nefon-skydive-doctor = "nefon_skydive.doctor:main"
+seawander = "seawander.cli:main"
+seawander-mcp = "seawander.mcp_server:main"
+seawander-setup = "seawander.dsh_setup:setup_main"
+seawander-toggle = "seawander.dsh_setup:toggle_main"
+seawander-doctor = "seawander.doctor:main"
 
 [project.urls]
-Homepage = "https://github.com/catonooka/nefon-skydive"
-Repository = "https://github.com/catonooka/nefon-skydive"
+Homepage = "https://github.com/catonooka/seawander"
+Repository = "https://github.com/catonooka/seawander"
 "Nefon Inference Engine" = "https://github.com/catonooka/nefon"
 
 [tool.setuptools.packages.find]
-include = ["nefon_skydive*"]
+include = ["seawander*"]
 
 [tool.setuptools.package-data]
-nefon_skydive = ["dom_engine.js"]
+seawander = ["dom_engine.js"]

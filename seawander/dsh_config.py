@@ -6,10 +6,10 @@ Zero duplicate URL / API-key configuration and zero collision with DeepSeek Clou
     (with backward-compatible fallback to legacy `llm-deepseek`).
   - Reads `~/.dsh/.credentials.yaml` -> `refs.<apiKeyEnv>` (default: `NEFON_API_KEY`) live on every call,
     so editing the key or Cloudflare endpoint inside `dsh` **Settings -> Models -> Nefon** takes effect
-    immediately for Skydive too — without touching your official `DeepSeek API` (`DEEPSEEK_API_KEY`)!
+    immediately for SeaWander too — without touching your official `DeepSeek API` (`DEEPSEEK_API_KEY`)!
   - Uses the active Nefon model (`deepseek-v4.1-flash` or `deepseek-v4.1-flash-unbound`) seamlessly for
     both S1 (`enable_thinking=False, detail="low"`) and S2 (`enable_thinking=True, detail="high"`), so
-    Skydive works cleanly in the background regardless of which model you choose in `dsh`.
+    SeaWander works cleanly in the background regardless of which model you choose in `dsh`.
 """
 
 from __future__ import annotations
@@ -216,17 +216,17 @@ def _read_legacy_env_file_key(env_name: str, allow_deepseek_fallback: bool) -> s
     if allow_deepseek_fallback and "DEEPSEEK_API_KEY" not in targets:
         targets.append("DEEPSEEK_API_KEY")
 
-    local_env = Path.home() / ".nefon-skydive" / "env"
-    if local_env.exists():
-        for el in local_env.read_text(encoding="utf-8", errors="ignore").splitlines():
-            s = el.strip()
-            if s.startswith("export "):
-                s = s[7:].strip()
-            for target in targets:
-                if s.startswith(f"{target}="):
-                    val = s.split("=", 1)[1].strip().strip('"').strip("'")
-                    if val:
-                        return val
+    for local_env in (Path.home() / ".seawander" / "env", Path.home() / ".nefon-skydive" / "env"):
+        if local_env.exists():
+            for el in local_env.read_text(encoding="utf-8", errors="ignore").splitlines():
+                s = el.strip()
+                if s.startswith("export "):
+                    s = s[7:].strip()
+                for target in targets:
+                    if s.startswith(f"{target}="):
+                        val = s.split("=", 1)[1].strip().strip('"').strip("'")
+                        if val:
+                            return val
 
     # Optional Linux systemd user service fallback (local nefon-dsv41 host)
     svc_path = Path.home() / ".config/systemd/user/nefon-dsv41.service"
@@ -338,8 +338,8 @@ def resolve_connection(
         default_model = str(default_cfg.get("model") or "").strip()
 
     primary_model = default_model or (configured_ids[0] if configured_ids else "deepseek-v4.1-flash")
-    s1_model = os.environ.get("SKYDIVE_S1_MODEL", "").strip() or primary_model
-    s2_model = os.environ.get("SKYDIVE_S2_MODEL", "").strip() or primary_model
+    s1_model = os.environ.get("SEAWANDER_S1_MODEL", "").strip() or os.environ.get("SKYDIVE_S1_MODEL", "").strip() or primary_model
+    s2_model = os.environ.get("SEAWANDER_S2_MODEL", "").strip() or os.environ.get("SKYDIVE_S2_MODEL", "").strip() or primary_model
 
     return ResolvedDshConnection(
         base_url=base_url,

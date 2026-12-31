@@ -599,7 +599,7 @@ def page_t10() -> str:
       <button id="verify_btn" class="btn" onclick="verifyOtp()">Verify Code</button>
       <div id="v_msg"></div>
       <div id="dl_box" style="display:none;margin-top:16px;">
-        <a id="dl_csv" href="/t10/audit.csv" download="skydive_audit.csv" class="btn success" style="text-decoration:none;display:inline-block;" onclick="markDl()">Download Audit CSV</a>
+        <a id="dl_csv" href="/t10/audit.csv" download="seawander_audit.csv" class="btn success" style="text-decoration:none;display:inline-block;" onclick="markDl()">Download Audit CSV</a>
       </div>
     </div>
     <script>
@@ -849,7 +849,7 @@ class Handler(BaseHTTPRequestHandler):
             body = b"node,status,score\ngpu0,OK,99.4\ngpu1,OK,99.2\ngpu2,OK,98.9\ngpu3,OK,99.5\n"
             self.send_response(200)
             self.send_header("Content-Type", "text/csv")
-            self.send_header("Content-Disposition", 'attachment; filename="skydive_audit.csv"')
+            self.send_header("Content-Disposition", 'attachment; filename="seawander_audit.csv"')
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

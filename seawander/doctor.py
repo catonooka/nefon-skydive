@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diagnostic CLI (`nefon-skydive-doctor`) verifying single ~/.dsh endpoint/key, toggle state, macOS permissions, Playwright, and live API."""
+"""Diagnostic CLI (`seawander-doctor`) verifying ~/.dsh Nefon provider/key, toggle state, macOS permissions, Playwright, and live API."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from typing import Any
 
 from .desktop_session import create_default_backend
 from .dsh_config import resolve_connection
-from .dsh_setup import get_skydive_profile_status
+from .dsh_setup import get_seawander_profile_status
 
 
 def _http_get_json(url: str, api_key: str = "", timeout_s: int = 8) -> tuple[bool, Any]:
-    headers = {"User-Agent": "nefon-skydive-doctor/0.4"}
+    headers = {"User-Agent": "seawander-doctor/0.5"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, headers=headers)
@@ -32,7 +32,7 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
     conn = resolve_connection(base_url_override=base_url)
     base = conn.base_url
     api_key = conn.api_key
-    profiles = get_skydive_profile_status()
+    profiles = get_seawander_profile_status()
 
     report: dict[str, Any] = {
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
@@ -102,7 +102,7 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Diagnose nefon-skydive setup (single ~/.dsh endpoint/key, toggle state, macOS permissions, Playwright, Nefon API)")
+    ap = argparse.ArgumentParser(description="Diagnose SeaWander setup (Nefon provider/key, toggle state, macOS permissions, Playwright, live API)")
     ap.add_argument("--base-url", default="", help="Optional base URL override (auto-reads from ~/.dsh by default)")
     ap.add_argument("--capture-test", action="store_true", help="Attempt a live macOS screencapture test")
     ap.add_argument("--json", action="store_true", help="Output raw JSON")
@@ -113,15 +113,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rep, indent=2, ensure_ascii=False))
         return 0 if rep["nefon_server"].get("health_ok") and rep["nefon_server"].get("auth_ok") else 1
 
-    print(f"=== nefon-skydive doctor ({rep['os']}, Python {rep['python']}) ===")
+    print(f"=== seawander doctor ({rep['os']}, Python {rep['python']}) ===")
     print(f"  dsh CLI          : {rep['dsh_path'] or 'NOT FOUND (install: npm install -g --prefix ~/.local @deepseek-ai/dsh@latest)'}")
     print(f"  Nefon Provider   : {rep['provider_id']}  ->  {rep['endpoint']}  [{rep['endpoint_source']}]")
     print(f"  Nefon API Key    : {'configured' if rep['api_key_configured'] else 'NOT SET'}  [{rep['api_key_source']}, ref={rep['api_key_ref']}]")
-    print(f"  Skydive Model    : {rep['models_s1_s2'][0]} (S1: no-think+low | S2: think+high)")
+    print(f"  SeaWander Model  : {rep['models_s1_s2'][0]} (S1: no-think+low | S2: think+high)")
 
     for pname, info in (rep.get("dsh_profiles") or {}).items():
         st = "ON" if info["enabled"] is True else ("OFF" if info["enabled"] is False else "NOT ATTACHED")
-        print(f"  dsh `{pname}`       : provider={info.get('provider')} ({info.get('model_count', 0)} models) | skydive={st} ({info['mode']})")
+        print(f"  dsh `{pname}`       : provider={info.get('provider')} ({info.get('model_count', 0)} models) | seawander={st} ({info['mode']})")
 
     srv = rep["nefon_server"]
     if srv.get("health_ok"):
