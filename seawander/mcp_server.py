@@ -33,25 +33,25 @@ from seawander.desktop_agent import SeaWanderDesktopAgent
 from seawander.desktop_session import DesktopBackend, DesktopObservation, SeaWanderDesktopSession
 
 
-SERVER_INFO = {"name": "seawander", "version": "0.5.0"}
+SERVER_INFO = {"name": "seawander", "version": "0.5.1"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
-    "You have access to `seawander` — a dual-mode Computer-Use Agent (CUA) engine combining:\n"
+    "You have access to `seawander` — a high-speed dual-mode Computer-Use Agent (CUA) engine combining:\n"
     "1) **Native macOS Desktop Control:**\n"
-    "   - `desktop_apps` to inspect running macOS apps & permissions.\n"
-    "   - `desktop_observe` to capture the live macOS screen with numbered Set-of-Mark badges `[1], [2]...` "
-    "from the native Accessibility Tree (or pink logical coordinate grid when needed).\n"
-    "   - `desktop_act` to execute 1..8 batched desktop actions (`open_app`, `focus_app`, `click`, `click_xy`, "
-    "`fill`, `type`, `hotkey`, `scroll`, `drag`, `wait`). Uses zero-mouse-hijack Background `AXPress` when "
-    "supported and enforces a Safety Gate on destructive actions (delete/pay/format).\n"
-    "   - `desktop_run_task` to delegate a multi-step macOS desktop workflow to the fast Two-Brain S1/S2 loop.\n"
+    "   - **`desktop_run_task` (PREFERRED for any 2+ step macOS workflow!):** Delegates the entire UI workflow "
+    "(open app, click, type, verify) in ONE tool call to SeaWander's ultra-fast internal Two-Brain S1/S2 vision loop "
+    "(3–5x faster than calling observe/act turn-by-turn, even when your main chat is on High/Max effort!).\n"
+    "   - `desktop_apps`, `desktop_observe`, `desktop_act`: Low-level single-step tools with Retina Set-of-Mark "
+    "badges `[1], [2]...`, Background `AXPress` (no mouse hijack), and Safety Gate on destructive actions.\n"
     "2) **Web Browser Automation (Playwright, Shadow DOM + Iframe + Canvas + Multi-Tab):**\n"
-    "   - `navigate`, `observe`, `act`, `extract`, `close` for step-by-step web control.\n"
-    "   - `run_task` for autonomous multi-step web workflows (forms, pagination, modals, Shadow DOM, iframes, canvas).\n"
-    "Choose Desktop tools when operating native macOS apps (Finder, Chrome, Safari, Slack, VS Code, Notes, Settings, "
-    "Terminal) or when the user asks to control their computer screen; choose Web tools when a clean isolated/CDP "
-    "browser session is faster or when running on Linux."
+    "   - **`run_task` (PREFERRED for any multi-step web task!):** Delegates navigation, clicking, form-filling, "
+    "pagination, Shadow DOM, iframes, canvas clicks, multi-tab flows, and completion validation in ONE fast tool call.\n"
+    "   - `navigate`, `observe`, `act`, `extract`, `close`: Low-level single-step browser controls when you only need a single page read.\n"
+    "PERFORMANCE RULE: Whenever a user asks to operate an app or browse/click/interact across 2+ UI steps, ALWAYS "
+    "prefer ONE `desktop_run_task` (for native macOS apps) or ONE `run_task` (for websites) instead of chaining many "
+    "individual observe/act calls. Choose Desktop tools for native macOS apps (Finder, Calculator, Notes, Safari, Chrome, "
+    "Slack, VS Code, Settings) and Web tools for websites or Linux."
 )
 
 

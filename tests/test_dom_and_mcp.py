@@ -282,7 +282,7 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "seawander"
-        assert r1["result"]["serverInfo"]["version"] == "0.5.0"
+        assert r1["result"]["serverInfo"]["version"] == "0.5.1"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -386,6 +386,16 @@ def test_single_endpoint_and_toggle() -> None:
         assert "other-mcp:" in web_txt and "mcp-server-seawander" in web_txt
         assert "mcp-server-skydive" not in web_txt
         assert "test-nefon-key-123" not in web_txt
+
+        # Verify stripping `-unbound` for internal CUA S1/S2 loops preserves CUDA-Graph sidecar baking!
+        (dsh_home / "profiles" / "web" / "cordis.patch.yml").write_text(
+            (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8").replace(
+                "model: deepseek-v4.1-flash\n", "model: deepseek-v4.1-flash-unbound\n", 1
+            ),
+            encoding="utf-8",
+        )
+        conn_ub = resolve_connection(profile="web", dsh_home=dsh_home)
+        assert conn_ub.s1_model == "deepseek-v4.1-flash" and conn_ub.s2_model == "deepseek-v4.1-flash", conn_ub
 
         # Verify toggle OFF -> ON cleanly across both `web` and `headless`!
         st0 = get_seawander_profile_status(dsh_home=dsh_home)

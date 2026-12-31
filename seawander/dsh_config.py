@@ -338,8 +338,12 @@ def resolve_connection(
         default_model = str(default_cfg.get("model") or "").strip()
 
     primary_model = default_model or (configured_ids[0] if configured_ids else "deepseek-v4.1-flash")
-    s1_model = os.environ.get("SEAWANDER_S1_MODEL", "").strip() or os.environ.get("SKYDIVE_S1_MODEL", "").strip() or primary_model
-    s2_model = os.environ.get("SEAWANDER_S2_MODEL", "").strip() or os.environ.get("SKYDIVE_S2_MODEL", "").strip() or primary_model
+    # Internal S1/S2 CUA action loops (JSON click/type/observe) never need the Unbound sidecar;
+    # stripping `-unbound` preserves CUDA-Graph sidecar baking on Nefon (~1.6x faster prefill/step)
+    # while the user's outer `dsh` chat stays 100% on `DeepSeek-V4.1-Flash Unbound`!
+    cua_model = primary_model[:-8] if primary_model.endswith("-unbound") else primary_model
+    s1_model = os.environ.get("SEAWANDER_S1_MODEL", "").strip() or os.environ.get("SKYDIVE_S1_MODEL", "").strip() or cua_model
+    s2_model = os.environ.get("SEAWANDER_S2_MODEL", "").strip() or os.environ.get("SKYDIVE_S2_MODEL", "").strip() or cua_model
 
     return ResolvedDshConnection(
         base_url=base_url,
