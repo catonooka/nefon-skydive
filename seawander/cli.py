@@ -7,6 +7,8 @@ import argparse
 import json
 
 from .agent_loop import AgentConfig, SeaWanderAgent
+from .blender_agent import SeaWanderBlenderAgent
+from .blender_session import SeaWanderBlenderSession
 from .browser_session import SeaWanderBrowserSession
 from .desktop_agent import SeaWanderDesktopAgent
 from .desktop_session import SeaWanderDesktopSession
@@ -17,6 +19,12 @@ def main(argv: list[str] | None = None) -> int:
         description="SeaWander: Dual-Mode macOS Desktop + Web Browser CUA runner for Nefon DeepSeek-V4.1-Flash"
     )
     ap.add_argument("--desktop", action="store_true", help="Run in native macOS Desktop CUA mode (instead of Playwright web mode)")
+    ap.add_argument("--blender", action="store_true", help="Run in SeaWander Blender 3D Image-to-3D + Rig + Animation mode")
+    ap.add_argument("--ref-image", default="", help="Reference 2D anime/character image path (for --blender mode)")
+    ap.add_argument("--work-dir", default="", help="Workspace/output directory (for --blender mode)")
+    ap.add_argument("--rounds", type=int, default=3, help="Max visual self-critique rounds (for --blender mode)")
+    ap.add_argument("--mp4-frames", type=int, default=72, help="Animation frame count for MP4 output (for --blender mode)")
+    ap.add_argument("--no-mp4", action="store_true", help="Skip MP4 animation rendering (for --blender mode)")
     ap.add_argument("--app", default="", help="Optional macOS app name to open/focus in --desktop mode (e.g. 'Safari', 'Notes', 'Finder')")
     ap.add_argument("--url", default="", help="Starting URL (required for Web mode)")
     ap.add_argument("--goal", required=True, help="Natural-language task goal")
@@ -41,6 +49,28 @@ def main(argv: list[str] | None = None) -> int:
         s1_detail=args.s1_detail,
         s2_detail=args.s2_detail,
     )
+
+    if args.blender:
+        if not args.ref_image:
+            ap.error("--ref-image is required in --blender mode")
+        bsess = SeaWanderBlenderSession(work_dir=args.work_dir or "/tmp/seawander_blender")
+        bres = SeaWanderBlenderAgent(bsess, base_url=args.base_url).run(
+            reference_image=args.ref_image,
+            goal=args.goal,
+            max_rounds=args.rounds,
+            render_mp4=not args.no_mp4,
+            mp4_frames=args.mp4_frames,
+            verbose=not args.json,
+        )
+        if args.json:
+            print(json.dumps(bres.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            print(f"STATUS: {'OK' if bres.ok else 'FAIL'} | score={bres.final_score}/10 | rounds={bres.rounds_completed} | wall={bres.total_wall_s:.1f}s")
+            print(f"BLEND : {bres.blend_path}")
+            print(f"PLATE : {bres.final_plate_path}")
+            print(f"STRIP : {bres.anim_strip_path}")
+            print(f"MP4   : {bres.mp4_path}")
+        return 0 if bres.ok else 1
 
     if args.desktop:
         dsess = SeaWanderDesktopSession(artifact_dir=args.artifacts or None)

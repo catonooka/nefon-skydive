@@ -282,12 +282,13 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "seawander"
-        assert r1["result"]["serverInfo"]["version"] == "0.5.1"
+        assert r1["result"]["serverInfo"]["version"] == "0.6.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
             "desktop_apps", "desktop_observe", "desktop_act", "desktop_run_task",
             "navigate", "observe", "act", "extract", "run_task", "close",
+            "blender_status", "blender_exec", "blender_render_views", "blender_run_task",
         }
         assert expected_tools.issubset(set(tnames)), tnames
         r3 = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "navigate", "arguments": {"url": f"{base}/t03"}}})

@@ -1,6 +1,6 @@
 # `SeaWander`
 
-**Dual-Mode macOS Desktop + Web Browser Computer-Use Agent (CUA) Engine & DeepSeek Harness (`dsh`) Plugin — powered by local/remote [Nefon](https://github.com/catonooka/nefon) (`DeepSeek-V4.1-Flash`).**
+**Tri-Mode Computer-Use Agent (CUA) Engine & DeepSeek Harness (`dsh`) Plugin — Native macOS Desktop + Web Browser + Blender 3D Modeling, Rigging & Animation — powered by local/remote [Nefon](https://github.com/catonooka/nefon) (`DeepSeek-V4.1-Flash`).**
 
 By **catonooka**: [GitHub](https://github.com/catonooka) · [X / Twitter](https://x.com/catonooka) · [Nefon Engine](https://github.com/catonooka/nefon) · [Hugging Face](https://huggingface.co/catonooka)
 
@@ -15,9 +15,11 @@ flowchart LR
         MCP["seawander-mcp (Stdio MCP Server)"]
         DESK["macOS Desktop Engine<br/>Retina Capture + AXUIElement SoM<br/>Background AXPress + Quartz CGEvent<br/>Safety Gate"]
         WEB["Web Browser Engine<br/>Playwright + Shadow/Iframe/Canvas SoM<br/>4-Stage Self-Healing + CDP Attach"]
+        BLD["Blender 3D Engine<br/>Image-to-3D + Cycles Toon + Outlines<br/>Multi-Angle Visual Self-Critique<br/>Armature Rig + Animation MP4"]
         DSH <-->|"Native MCP Tools + Image Blocks"| MCP
         MCP --> DESK
         MCP --> WEB
+        MCP --> BLD
     end
 
     subgraph GPU["Your GPU Server (`nefon-serve` — Local or Cloudflare Tunnel)"]
@@ -46,6 +48,13 @@ Run `SeaWander` directly on your MacBook so DeepSeek Harness (`dsh`) can see and
 - **Pure-NumPy `<canvas>` Button Detector (`~3 ms`, `0 VRAM`) + Lossless 1:1 `<canvas>` PNG Crop.**
 - **Viewport-Aware Text Extraction (`[VIEWPORT TEXT @ y=...]`) + 4-Stage Self-Healing Actuation + Action Batching + Multi-Tab + Download Delta Tracking.**
 - **macOS Live Window & Chrome CDP Support:** Run visible on Mac (`SEAWANDER_HEADLESS=0`), keep persistent login cookies (`SEAWANDER_USER_DATA_DIR`), or attach directly to your already-logged-in Chrome (`SEAWANDER_CDP_URL=http://127.0.0.1:9222`).
+
+### 3. Blender 4.2+ 3D Character Modeling, Visual Self-Critique, Rigging & Animation
+Turn a 2D anime character reference image directly into a rigged, animated 3D Blender scene (`scene.blend` + `.mp4` + `.gif`) — driven 100% by **Nefon `DeepSeek-V4.1-Flash` Vision** and **SeaWander**:
+- **Closed-Loop Multi-Angle Visual Self-Critique:** Renders a labeled 5-panel studio Diagnostic Plate (**Target Anime Ref** side-by-side with **3D Front, 3/4 Hero, Side, Back**) in ~2.5s on CPU Cycles, feeds it back into Nefon 4-GPU Vision to spot & fix geometry, shading, outline, and proportion defects across iterative rounds.
+- **Cycles-Native Anime Cel-Shading + Zero-Shadow Inverted-Hull Outlines:** Uses Camera-Ray-gated `Backfacing` inverted-hull ink outlines so colors stay studio-bright and crisp with zero self-shadow darkening.
+- **Armature Rigging & World-Axis Kinematics Animation:** Automatically builds a bone-parented Armature (`Rig_SeaWander`), animates cheerful wave, playful head tilt, double eye blink, and secondary twin-tail/ahoge bounce, audits a 6-frame animation strip, and compiles an H.264 `.mp4`.
+- **Dual Mode:** Works both headlessly on CPU Cycles (`0 VRAM` impact alongside `nefon-serve`) AND live inside your open macOS/Linux Blender GUI via [`seawander/blender_addon.py`](seawander/blender_addon.py) (`127.0.0.1:9876`).
 
 ---
 
@@ -122,6 +131,10 @@ dsh headless --permission-mode danger-full-access \
 | **Web Browser** | `extract` | Extract full readable text across document, open Shadow DOM, and same-origin iframes |
 | **Web Browser** | `run_task` | Autonomous Two-Brain web workflow runner with Validator |
 | **Web Browser** | `close` | Close Playwright session (safely detaches without killing Chrome when attached via CDP) |
+| **Blender 3D** | `blender_status` | Check installed Blender 4.x binary, CPU threads, `ffmpeg`, and live GUI bridge status |
+| **Blender 3D** | `blender_exec` | Run `bpy` modeling/rigging/animation scripts in `.blend` workspace (or live Blender GUI) + geometry telemetry |
+| **Blender 3D** | `blender_render_views` | Render 4-angle studio Diagnostic Plate (+ optional Target Reference side-by-side) & return native MCP image block |
+| **Blender 3D** | `blender_run_task` | Autonomous Image-to-3D + Toon Shading + Rigging + Multi-Round Visual Self-Critique + Animated MP4 pipeline |
 
 ---
 
@@ -135,6 +148,13 @@ seawander --desktop --app "Notes" \
 # Web autonomous mode (visible window on MacBook)
 seawander --headed --url "https://docs.python.org/3/" \
   --goal "Navigate to library/json.html and report the functions for deserializing a string vs file object."
+
+# Blender 3D Image-to-3D + Rigging + Animation mode
+seawander --blender --ref-image ./anime_ref.jpg --work-dir ./out_3d --rounds 3 \
+  --goal "Model, toon-shade, rig, and animate this anime character in Blender 4.2"
+
+# Optional: Launch Blender GUI on macOS with Live SeaWander Bridge so you watch it build live!
+/Applications/Blender.app/Contents/MacOS/Blender --python ~/.seawander/.venv/lib/python*/site-packages/seawander/blender_addon.py
 
 # Attach to your already-logged-in MacBook Chrome (launch Chrome with --remote-debugging-port=9222)
 SEAWANDER_CDP_URL="http://127.0.0.1:9222" seawander --url "https://github.com" --goal "..."

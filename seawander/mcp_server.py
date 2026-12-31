@@ -28,16 +28,18 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from seawander.agent_loop import AgentConfig, SeaWanderAgent
+from seawander.blender_agent import SeaWanderBlenderAgent
+from seawander.blender_session import SeaWanderBlenderSession
 from seawander.browser_session import Observation, SeaWanderBrowserSession
 from seawander.desktop_agent import SeaWanderDesktopAgent
 from seawander.desktop_session import DesktopBackend, DesktopObservation, SeaWanderDesktopSession
 
 
-SERVER_INFO = {"name": "seawander", "version": "0.5.1"}
+SERVER_INFO = {"name": "seawander", "version": "0.6.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
-    "You have access to `seawander` — a high-speed dual-mode Computer-Use Agent (CUA) engine combining:\n"
+    "You have access to `seawander` — a high-speed tri-mode Computer-Use Agent (CUA) engine combining:\n"
     "1) **Native macOS Desktop Control:**\n"
     "   - **`desktop_run_task` (PREFERRED for any 2+ step macOS workflow!):** Delegates the entire UI workflow "
     "(open app, click, type, verify) in ONE tool call to SeaWander's ultra-fast internal Two-Brain S1/S2 vision loop "
@@ -48,10 +50,14 @@ SERVER_INSTRUCTIONS = (
     "   - **`run_task` (PREFERRED for any multi-step web task!):** Delegates navigation, clicking, form-filling, "
     "pagination, Shadow DOM, iframes, canvas clicks, multi-tab flows, and completion validation in ONE fast tool call.\n"
     "   - `navigate`, `observe`, `act`, `extract`, `close`: Low-level single-step browser controls when you only need a single page read.\n"
-    "PERFORMANCE RULE: Whenever a user asks to operate an app or browse/click/interact across 2+ UI steps, ALWAYS "
-    "prefer ONE `desktop_run_task` (for native macOS apps) or ONE `run_task` (for websites) instead of chaining many "
-    "individual observe/act calls. Choose Desktop tools for native macOS apps (Finder, Calculator, Notes, Safari, Chrome, "
-    "Slack, VS Code, Settings) and Web tools for websites or Linux."
+    "3) **Blender 3D Modeling, Rigging & Animation (`blender_run_task`, `blender_exec`, `blender_render_views`, `blender_status`):**\n"
+    "   - **`blender_run_task` (PREFERRED for image-to-3D character modeling + rigging + animation!):** Runs SeaWander's "
+    "closed-loop visual self-critique workflow in real Blender 4.2+ (builds 3D mesh, toon shaders, outlines, armature rig, "
+    "keyframes animation, renders 4-angle comparison plates against the reference image, iteratively fixes visual defects, "
+    "and compiles an animated H.264 MP4 + `.blend` file!).\n"
+    "   - Works both headlessly on CPU Cycles (zero GPU VRAM impact) and live inside macOS/Linux Blender GUI via the SeaWander Live Bridge add-on.\n"
+    "PERFORMANCE RULE: Whenever a user asks to operate an app, browse across 2+ UI steps, or model/animate in Blender, ALWAYS "
+    "prefer ONE `desktop_run_task`, ONE `run_task`, or ONE `blender_run_task` call instead of chaining slow turn-by-turn calls."
 )
 
 
@@ -247,6 +253,61 @@ TOOLS = [
         "description": "Close the active SeaWander Playwright browser session and free resources.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    # ---- Blender 3D Modeling, Rigging & Animation Engine ----
+    {
+        "name": "blender_status",
+        "description": "Inspect installed Blender version, CPU render threads, ffmpeg availability, live GUI bridge status, and active .blend scene.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "blender_exec",
+        "description": "Execute a Blender 4.x Python (`bpy`) script in the active `.blend` workspace (or live Blender GUI bridge) and return structured scene geometry/rig/animation telemetry.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "description": "Blender Python (`bpy`) source code to execute."},
+                "reset_scene": {"type": "boolean", "description": "Start from a fresh empty scene before running (default false)."},
+                "reference_image": {"type": "string", "description": "Optional path to a 2D reference image to embed as a Blender reference plane."},
+                "work_dir": {"type": "string", "description": "Optional output directory for scene.blend and renders."},
+            },
+            "required": ["code"],
+        },
+    },
+    {
+        "name": "blender_render_views",
+        "description": "Render a 4-angle studio diagnostic plate (Front + optional Reference Image side-by-side, 3/4 Hero, Side, Back) via CPU Cycles and return the composite image block + geometry summary.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reference_image": {"type": "string", "description": "Optional path to target reference image placed beside 3D views."},
+                "tag": {"type": "string", "description": "Label tag for saved render plate (default 'check')."},
+                "resolution": {"type": "integer", "description": "Per-view render resolution (default 512)."},
+                "samples": {"type": "integer", "description": "CPU Cycles samples (default 16)."},
+                "frame": {"type": "integer", "description": "Optional animation frame number to render."},
+                "work_dir": {"type": "string", "description": "Optional Blender workspace directory."},
+            },
+        },
+    },
+    {
+        "name": "blender_run_task",
+        "description": (
+            "Run SeaWander's autonomous Image-to-3D + Rigging + Animation + Multi-Round Visual Self-Critique loop in real Blender 4.2+. "
+            "Analyzes the reference image with Vision, models & toon-shades the character, rigs an Armature, animates it, "
+            "audits multi-angle renders iteratively to fix defects, and outputs scene.blend + diagnostic plates + animated MP4!"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reference_image": {"type": "string", "description": "Absolute path to the 2D anime/character reference image."},
+                "goal": {"type": "string", "description": "Natural-language 3D modeling, rigging, and animation instructions."},
+                "work_dir": {"type": "string", "description": "Output directory for scene.blend, plates, and MP4."},
+                "max_rounds": {"type": "integer", "description": "Max visual self-critique rounds (default 3)."},
+                "render_mp4": {"type": "boolean", "description": "Render final H.264 MP4 animation (default true)."},
+                "mp4_frames": {"type": "integer", "description": "Number of animation frames for MP4 (default 72)."},
+            },
+            "required": ["reference_image"],
+        },
+    },
 ]
 
 
@@ -270,6 +331,9 @@ class SeaWanderMcpServer:
             artifact_dir=art_dir,
             background_mode=_env_flag("SEAWANDER_BACKGROUND_MODE", _env_flag("SKYDIVE_BACKGROUND_MODE", True)),
             safe_mode=_env_flag("SEAWANDER_SAFE_MODE", _env_flag("SKYDIVE_SAFE_MODE", True)),
+        )
+        self.blender = SeaWanderBlenderSession(
+            work_dir=os.environ.get("SEAWANDER_BLENDER_DIR") or str(Path.home() / ".seawander" / "blender"),
         )
 
     def _obs_blocks(self, obs: Observation, prefix: str = "") -> list[dict[str, Any]]:
@@ -441,6 +505,73 @@ class SeaWanderMcpServer:
             if name == "close":
                 self.session.close()
                 return [{"type": "text", "text": "SeaWander browser session closed."}], False
+
+            # ---- Blender 3D Engine tools ----
+            if name == "blender_status":
+                return [{"type": "text", "text": json.dumps(self.blender.check_status(), ensure_ascii=False, indent=2)}], False
+
+            if name == "blender_exec":
+                sess = SeaWanderBlenderSession(work_dir=args["work_dir"]) if args.get("work_dir") else self.blender
+                res_b = sess.exec_script(
+                    str(args["code"]),
+                    reset_scene=bool(args.get("reset_scene", False)),
+                    reference_image=args.get("reference_image") or None,
+                )
+                return [{"type": "text", "text": json.dumps(res_b.__dict__, ensure_ascii=False, indent=2)}], not res_b.ok
+
+            if name == "blender_render_views":
+                sess = SeaWanderBlenderSession(work_dir=args["work_dir"]) if args.get("work_dir") else self.blender
+                rend = sess.render_views(
+                    tag=str(args.get("tag") or "check"),
+                    reference_image=args.get("reference_image") or None,
+                    resolution=int(args.get("resolution") or 512),
+                    samples=int(args.get("samples") or 16),
+                    frame=int(args["frame"]) if args.get("frame") is not None else None,
+                )
+                if not rend.ok:
+                    return [{"type": "text", "text": f"Render error: {rend.error}"}], True
+                return [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {
+                                "ok": True,
+                                "wall_s": rend.wall_s,
+                                "composite_path": rend.composite_path,
+                                "views": rend.view_paths,
+                                "summary": rend.summary,
+                            },
+                            ensure_ascii=False,
+                            indent=2,
+                        ),
+                    },
+                    {"type": "image", "data": rend.composite_b64, "mimeType": rend.composite_mime},
+                ], False
+
+            if name == "blender_run_task":
+                sess = SeaWanderBlenderSession(work_dir=args["work_dir"]) if args.get("work_dir") else self.blender
+                agent_b = SeaWanderBlenderAgent(sess)
+                res_bt = agent_b.run(
+                    reference_image=str(args["reference_image"]),
+                    goal=str(args.get("goal") or "Model, toon-shade, rig, and animate this anime character faithfully in Blender 4.2."),
+                    max_rounds=int(args.get("max_rounds") or 3),
+                    render_mp4=bool(args.get("render_mp4", True)),
+                    mp4_frames=int(args.get("mp4_frames") or 72),
+                    verbose=False,
+                )
+                blocks_b: list[dict[str, Any]] = [
+                    {"type": "text", "text": json.dumps(res_bt.to_dict(), ensure_ascii=False, indent=2)}
+                ]
+                if res_bt.final_plate_path and Path(res_bt.final_plate_path).exists():
+                    import base64 as _b64
+                    blocks_b.append(
+                        {
+                            "type": "image",
+                            "data": _b64.b64encode(Path(res_bt.final_plate_path).read_bytes()).decode("ascii"),
+                            "mimeType": "image/jpeg",
+                        }
+                    )
+                return blocks_b, not res_bt.ok
 
             return [{"type": "text", "text": f"Unknown tool: {name}"}], True
         except Exception as e:

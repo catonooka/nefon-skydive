@@ -11,6 +11,7 @@ import sys
 import urllib.request
 from typing import Any
 
+from .blender_session import SeaWanderBlenderSession
 from .desktop_session import create_default_backend
 from .dsh_config import resolve_connection
 from .dsh_setup import get_seawander_profile_status
@@ -48,6 +49,7 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
         "dsh_profiles": profiles,
         "desktop": {},
         "playwright": {},
+        "blender": SeaWanderBlenderSession().check_status(),
         "nefon_server": {},
     }
 
@@ -138,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
 
     pw = rep["playwright"]
     print(f"  Playwright       : {'OK (' + str(pw.get('version')) + ')' if pw.get('installed') else 'MISSING (' + str(pw.get('error')) + ')'}")
+    bl = rep.get("blender") or {}
+    bl_lbl = f"OK ({bl.get('blender_version')}, {bl.get('cpu_threads')} CPU threads, bridge={'LIVE' if bl.get('live_gui_bridge_connected') else 'headless'})" if bl.get("blender_bin") else "NOT FOUND (install Blender 4.2+ for 3D tools)"
+    print(f"  Blender 3D       : {bl_lbl}")
 
     desk = rep["desktop"]
     perm = desk.get("permissions") or {}
