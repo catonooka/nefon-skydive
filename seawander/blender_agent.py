@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .blender_qa import evaluate_front_fidelity
 from .blender_session import SeaWanderBlenderSession
 from .dsh_config import resolve_connection
 
@@ -410,6 +411,20 @@ class SeaWanderBlenderAgent:
             last_plate_path = rend.composite_path
             log(f"  Plate rendered in {rend.wall_s}s -> {last_plate_path} (verts={rend.summary.get('total_verts')}, faces={rend.summary.get('total_faces')})")
 
+            # Quantitative BlenderGym QA Gate BEFORE VLM critique (anti-hallucination hard floor!)
+            qa_info = {}
+            front_png = (rend.view_paths or {}).get("front", "")
+            if front_png and Path(front_png).exists():
+                qa_rep = evaluate_front_fidelity(
+                    ref_path,
+                    front_png,
+                    overlay_out_path=self.session.work_dir / f"qa_overlay_round{rd}.jpg",
+                    scene_summary=rend.summary,
+                    require_rig=False,
+                )
+                qa_info = qa_rep.to_dict()
+                log(f"  BlenderGym QA Round {rd}: passed={qa_rep.passed} IoU={qa_rep.silhouette_iou:.3f} DeltaE={qa_rep.mean_delta_e:.1f} AR_err={qa_rep.aspect_ratio_err:.3f}")
+
             # Visual Forensic Critique by Nefon DeepSeek-V4.1-Flash!
             crit_msgs = [
                 {
@@ -417,10 +432,11 @@ class SeaWanderBlenderAgent:
                     "content": (
                         "You are SeaWander-Visual-Critic, a RUTHLESS Japanese 3D anime character Art Director auditing "
                         "a Blender 4.2 character render against the Target Anime Reference on the left of the plate.\n"
-                        "HARD SCORING CAPS (NEVER hallucinate features that are occluded or missing!):\n"
+                        "HARD SCORING CAPS (NEVER hallucinate features or tolerate primitive toy looks!):\n"
+                        "- If the character looks like a Roblox/Playmobil primitive toy (sphere head, comb/barcode bangs, sausage twin-tails, nub hands, bowling-ball boots) -> score MUST be <= 4.0 and verdict MUST be 'refine'.\n"
+                        "- If BlenderGym Silhouette IoU < 0.72 -> score MUST be <= 5.5 and verdict MUST be 'refine'.\n"
                         "- If bangs cover/overlap the eyes so irises & catchlights are NOT clearly visible -> score MUST be <= 4.5.\n"
-                        "- If outfit colors are washed out (e.g. light blue skirt instead of deep navy, pale pink bow instead of vibrant coral-red, missing navy sailor collar) -> score MUST be <= 5.5.\n"
-                        "- If head is disproportionately huge (> 40% of total height) or has a pinched/distorted chin -> score MUST be <= 5.5.\n"
+                        "- If outfit colors are washed out or neon-shifted (Color Delta-E > 24) -> score MUST be <= 5.5.\n"
                         "- If golden star hairclips or ahoge are hidden/missing in Front view -> list explicitly as defects.\n"
                         "Inspect ALL 4 angles (Front, 3/4 Hero, Side, Back) honestly and return ONLY valid JSON:\n"
                         '{"score": number_1_to_10, "verdict": "pass"|"refine", "strengths": [string], "defects": [string], "concrete_fixes": [string]}'
@@ -436,6 +452,7 @@ class SeaWanderBlenderAgent:
                                 f"Round {rd}/{max_rounds} Diagnostic Plate.\n"
                                 f"Scene Telemetry: verts={rend.summary.get('total_verts')}, faces={rend.summary.get('total_faces')}, "
                                 f"bbox={json.dumps(rend.summary.get('character_bbox'))}.\n"
+                                f"BlenderGym Quantitative QA: {json.dumps(qa_info)}\n"
                                 "Audit the 3D model ruthlessly against TARGET ANIME REF on the left and return JSON."
                             ),
                         },
@@ -445,9 +462,13 @@ class SeaWanderBlenderAgent:
             crit_raw, meta_c = self._call_nefon(crit_msgs, reasoning_effort="high", max_tokens=2048)
             crit = _extract_json_block(crit_raw)
             score = float(crit.get("score") or 6.0)
+            if qa_info and not qa_info.get("passed"):
+                score = min(score, 5.5)
+                crit["verdict"] = "refine"
             last_score = score
             crit["round"] = rd
             crit["plate_path"] = last_plate_path
+            crit["qa_gate"] = qa_info
             crit["render_wall_s"] = rend.wall_s
             crit["critique_ms"] = meta_c["llm_ms"]
             critiques.append(crit)

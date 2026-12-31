@@ -49,12 +49,13 @@ Run `SeaWander` directly on your MacBook so DeepSeek Harness (`dsh`) can see and
 - **Viewport-Aware Text Extraction (`[VIEWPORT TEXT @ y=...]`) + 4-Stage Self-Healing Actuation + Action Batching + Multi-Tab + Download Delta Tracking.**
 - **macOS Live Window & Chrome CDP Support:** Run visible on Mac (`SEAWANDER_HEADLESS=0`), keep persistent login cookies (`SEAWANDER_USER_DATA_DIR`), or attach directly to your already-logged-in Chrome (`SEAWANDER_CDP_URL=http://127.0.0.1:9222`).
 
-### 3. Blender 4.2+ 3D Character Modeling, Visual Self-Critique, Rigging & Animation
-Turn a 2D anime character reference image directly into a rigged, animated 3D Blender scene (`scene.blend` + `.mp4` + `.gif`) — driven 100% by **Nefon `DeepSeek-V4.1-Flash` Vision** and **SeaWander**:
-- **Closed-Loop Multi-Angle Visual Self-Critique:** Renders a labeled 5-panel studio Diagnostic Plate (**Target Anime Ref** side-by-side with **3D Front, 3/4 Hero, Side, Back**) in ~2.5s on CPU Cycles, feeds it back into Nefon 4-GPU Vision to spot & fix geometry, shading, outline, and proportion defects across iterative rounds.
-- **Cycles-Native Anime Cel-Shading + Zero-Shadow Inverted-Hull Outlines:** Uses Camera-Ray-gated `Backfacing` inverted-hull ink outlines so colors stay studio-bright and crisp with zero self-shadow darkening.
-- **Armature Rigging & World-Axis Kinematics Animation:** Automatically builds a bone-parented Armature (`Rig_SeaWander`), animates cheerful wave, playful head tilt, double eye blink, and secondary twin-tail/ahoge bounce, audits a 6-frame animation strip, and compiles an H.264 `.mp4`.
-- **Dual Mode:** Works both headlessly on CPU Cycles (`0 VRAM` impact alongside `nefon-serve`) AND live inside your open macOS/Linux Blender GUI via [`seawander/blender_addon.py`](seawander/blender_addon.py) (`127.0.0.1:9876`).
+### 3. Blender 4.2+ Neural 3D Forge, Auto-Rigging, Anime Lookdev, BlenderGym QA & Animation (`v0.7.0`)
+Turn 2D anime or character reference art directly into a studio-grade, rigged, animated 3D Blender scene (`scene.blend` + `.glb` + `.mp4` + `.gif`) using SeaWander's **6 Modular `SKILL.md` Guides**:
+- **Smart Asset Router (`blender_forge_and_rig`):** Routes organic/anime characters to local **Hunyuan3D-2.1** (3.3B Shape + 2B PBR Paint) or multi-view **Hunyuan3D-2mv** (Front + Left + Back turnaround) + **Make-It-Animatable v2** (CVPR 2025 neural auto-rigging with 6-ring weight smoothing & Mixamo retargeting), while keeping parametric `bpy` for architecture, props, and scenes.
+- **Safe GPU Time-Share:** On shared inference servers, politely waits for `nefon-dsv41.service` to go idle, pauses it briefly during the GPU mesh/rig burst, and unconditionally restores & health-checks `nefon-dsv41` in `finally:`.
+- **Authentic Anime Lookdev & Texture-Swap Eye Blink:** Cycles-native Flat-Albedo Cel-Shading (preserving exact pastel reference colors across 360°), zero-shadow Camera-Ray Inverted-Hull Outlines, and automatic UV-projected closed-eye blink texture swapping (`^ ^`).
+- **Fail-Closed `BlenderGym` QA Gate (`blender_qa_gate`):** Measures objective **Silhouette IoU**, **Aspect Ratio Error**, and **Regional CIELAB Color Delta-E** (with a visual diff overlay) before approving any 3D render.
+- **Dual Mode:** Runs headlessly on CPU Cycles (`0 VRAM` alongside `nefon-serve`) AND live inside your open macOS/Linux Blender GUI via [`seawander/blender_addon.py`](seawander/blender_addon.py) (`127.0.0.1:9876`).
 
 ---
 
@@ -132,7 +133,10 @@ dsh headless --permission-mode danger-full-access \
 | **Web Browser** | `run_task` | Autonomous Two-Brain web workflow runner with Validator |
 | **Web Browser** | `close` | Close Playwright session (safely detaches without killing Chrome when attached via CDP) |
 | **Blender 3D** | `blender_status` | Check installed Blender 4.x binary, CPU threads, `ffmpeg`, and live GUI bridge status |
-| **Blender 3D** | `blender_exec` | Run `bpy` modeling/rigging/animation scripts in `.blend` workspace (or live Blender GUI) + geometry telemetry |
+| **Blender 3D** | `blender_skills` | List/load SeaWander's 6 modular Blender `SKILL.md` guides and check local Neural 3D Forge status |
+| **Blender 3D** | `blender_forge_and_rig` | Generate studio-grade textured 3D mesh (Hunyuan3D-2.1 / 2mv) + Make-It-Animatable v2 auto-rig into `.blend` with safe GPU Time-Share |
+| **Blender 3D** | `blender_qa_gate` | Run strict `BlenderGym` quantitative QA (Silhouette IoU, Aspect Error, CIELAB Color Delta-E + visual diff overlay) |
+| **Blender 3D** | `blender_exec` | Run `bpy` lookdev/modeling/rigging/animation scripts in `.blend` workspace (or live Blender GUI) + geometry telemetry |
 | **Blender 3D** | `blender_render_views` | Render 4-angle studio Diagnostic Plate (+ optional Target Reference side-by-side) & return native MCP image block |
 | **Blender 3D** | `blender_run_task` | Autonomous Image-to-3D + Toon Shading + Rigging + Multi-Round Visual Self-Critique + Animated MP4 pipeline |
 

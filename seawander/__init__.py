@@ -1,2 +1,3 @@
-"""SeaWander: Native macOS Desktop + Web Browser CUA engine & DeepSeek Harness (dsh) plugin for Nefon."""
-__version__ = "0.6.0"
+"""SeaWander — Tri-Mode Computer-Use Agent (macOS Desktop + Web + Blender 3D Neural/Skill Pipeline)."""
+
+__version__ = "0.7.0"

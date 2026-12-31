@@ -282,15 +282,18 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "seawander"
-        assert r1["result"]["serverInfo"]["version"] == "0.6.0"
+        assert r1["result"]["serverInfo"]["version"] == "0.7.0"
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
             "desktop_apps", "desktop_observe", "desktop_act", "desktop_run_task",
             "navigate", "observe", "act", "extract", "run_task", "close",
             "blender_status", "blender_exec", "blender_render_views", "blender_run_task",
+            "blender_skills", "blender_forge_and_rig", "blender_qa_gate",
         }
         assert expected_tools.issubset(set(tnames)), tnames
+        r_sk = rpc({"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {"name": "blender_skills", "arguments": {"skills": ["06_blendergym_qa_gate"]}}})
+        assert not r_sk["result"]["isError"] and "Silhouette IoU" in r_sk["result"]["content"][0]["text"]
         r3 = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "navigate", "arguments": {"url": f"{base}/t03"}}})
         blocks = r3["result"]["content"]
         assert blocks[0]["type"] == "text" and "(shadow)" in blocks[0]["text"]

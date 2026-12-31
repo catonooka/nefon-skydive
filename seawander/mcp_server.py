@@ -29,13 +29,22 @@ if str(ROOT) not in sys.path:
 
 from seawander.agent_loop import AgentConfig, SeaWanderAgent
 from seawander.blender_agent import SeaWanderBlenderAgent
+from seawander.blender_forge import (
+    autorig_mesh_mia_v2,
+    forge_mesh_hunyuan,
+    forge_status,
+    gpu_timeshare_context,
+    list_blender_skills,
+    load_blender_skills,
+)
+from seawander.blender_qa import evaluate_front_fidelity
 from seawander.blender_session import SeaWanderBlenderSession
 from seawander.browser_session import Observation, SeaWanderBrowserSession
 from seawander.desktop_agent import SeaWanderDesktopAgent
 from seawander.desktop_session import DesktopBackend, DesktopObservation, SeaWanderDesktopSession
 
 
-SERVER_INFO = {"name": "seawander", "version": "0.6.0"}
+SERVER_INFO = {"name": "seawander", "version": "0.7.0"}
 PROTOCOL_VERSION = "2025-03-26"
 
 SERVER_INSTRUCTIONS = (
@@ -50,12 +59,13 @@ SERVER_INSTRUCTIONS = (
     "   - **`run_task` (PREFERRED for any multi-step web task!):** Delegates navigation, clicking, form-filling, "
     "pagination, Shadow DOM, iframes, canvas clicks, multi-tab flows, and completion validation in ONE fast tool call.\n"
     "   - `navigate`, `observe`, `act`, `extract`, `close`: Low-level single-step browser controls when you only need a single page read.\n"
-    "3) **Blender 3D Modeling, Rigging & Animation (`blender_run_task`, `blender_exec`, `blender_render_views`, `blender_status`):**\n"
-    "   - **`blender_run_task` (PREFERRED for image-to-3D character modeling + rigging + animation!):** Runs SeaWander's "
-    "closed-loop visual self-critique workflow in real Blender 4.2+ (builds 3D mesh, toon shaders, outlines, armature rig, "
-    "keyframes animation, renders 4-angle comparison plates against the reference image, iteratively fixes visual defects, "
-    "and compiles an animated H.264 MP4 + `.blend` file!).\n"
-    "   - Works both headlessly on CPU Cycles (zero GPU VRAM impact) and live inside macOS/Linux Blender GUI via the SeaWander Live Bridge add-on.\n"
+    "3) **Blender 3D Modeling, Neural Image-to-3D, Auto-Rigging, Lookdev & Animation (`blender_skills`, `blender_forge_and_rig`, `blender_qa_gate`, `blender_run_task`, `blender_exec`, `blender_render_views`, `blender_status`):**\n"
+    "   - **`blender_forge_and_rig` (PREFERRED for 2D-image organic/anime character -> 3D + Rig):** Generates studio-grade "
+    "3D mesh & UV texture via local Hunyuan3D-2.1 / Hunyuan3D-2mv (multi-view) and auto-rigs with Make-It-Animatable v2 "
+    "(with automatic safe GPU Time-Share for `nefon-dsv41.service`), outputting native `.blend`/`.glb` ready for Blender lookdev.\n"
+    "   - **`blender_skills`**: Progressive-disclosure loader for SeaWander's 6 modular Blender `SKILL.md` guides.\n"
+    "   - **`blender_qa_gate`**: Strict BlenderGym-style quantitative fidelity gate (Silhouette IoU, Aspect Error, CIELAB Color Delta-E + visual diff overlay).\n"
+    "   - **`blender_run_task` / `blender_exec` / `blender_render_views`**: Closed-loop Blender 4.2+ scene building, toon lookdev, texture-swap blinking, animation & H.264 MP4 rendering on CPU Cycles (zero VRAM contention) or live Blender GUI.\n"
     "PERFORMANCE RULE: Whenever a user asks to operate an app, browse across 2+ UI steps, or model/animate in Blender, ALWAYS "
     "prefer ONE `desktop_run_task`, ONE `run_task`, or ONE `blender_run_task` call instead of chaining slow turn-by-turn calls."
 )
@@ -306,6 +316,56 @@ TOOLS = [
                 "mp4_frames": {"type": "integer", "description": "Number of animation frames for MP4 (default 72)."},
             },
             "required": ["reference_image"],
+        },
+    },
+    {
+        "name": "blender_skills",
+        "description": "List or load SeaWander's progressive-disclosure Blender 3D SKILL.md modules (character intake, neural mesh forge, auto-rigging, anime lookdev, motion retargeting, BlenderGym QA) and check local 3D forge status.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "skills": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional subset of skill names to load (omit to return status + skill list).",
+                },
+            },
+        },
+    },
+    {
+        "name": "blender_forge_and_rig",
+        "description": (
+            "Generate a studio-grade textured 3D character mesh from 2D image(s) using Hunyuan3D-2.1 or multi-view Hunyuan3D-2mv, "
+            "and auto-rig it with Make-It-Animatable v2 (CVPR 2025) into a native `.blend` file (with safe GPU Time-Share for `nefon-dsv41`)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "front_image": {"type": "string", "description": "Absolute path to front 2D reference image."},
+                "left_image": {"type": "string", "description": "Optional left-profile image (enables multi-view Hunyuan3D-2mv)."},
+                "back_image": {"type": "string", "description": "Optional back-view image (enables multi-view Hunyuan3D-2mv)."},
+                "mode": {"type": "string", "enum": ["hy3d21", "hy3d2mv"], "description": "Shape generator mode (default 'hy3d21')."},
+                "work_dir": {"type": "string", "description": "Output directory for forged mesh and rigged .blend."},
+                "animation_fbx": {"type": "string", "description": "Optional Mixamo FBX animation file to retarget onto the rig."},
+                "auto_rig": {"type": "boolean", "description": "Run Make-It-Animatable v2 auto-rigging after mesh forge (default true)."},
+                "gpu_timeshare": {"type": "boolean", "description": "Safely pause and auto-restore nefon-dsv41.service if GPU 0 lacks VRAM (default true)."},
+            },
+            "required": ["front_image"],
+        },
+    },
+    {
+        "name": "blender_qa_gate",
+        "description": "Run SeaWander's strict BlenderGym quantitative QA gate comparing a 3D Front render against the 2D target reference (Silhouette IoU, Aspect Error, CIELAB Color Delta-E) and return a side-by-side silhouette diff image.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "reference_image": {"type": "string", "description": "Path to 2D target reference image."},
+                "render_front_image": {"type": "string", "description": "Path to 3D Front render PNG/JPG."},
+                "overlay_out_path": {"type": "string", "description": "Optional path to save the visual silhouette diff overlay."},
+                "min_iou": {"type": "number", "description": "Minimum Silhouette IoU threshold (default 0.72)."},
+                "max_mean_delta_e": {"type": "number", "description": "Maximum perceptual color Lab Delta-E (default 24.0)."},
+            },
+            "required": ["reference_image", "render_front_image"],
         },
     },
 ]
@@ -572,6 +632,75 @@ class SeaWanderMcpServer:
                         }
                     )
                 return blocks_b, not res_bt.ok
+
+            if name == "blender_skills":
+                wanted = args.get("skills") or None
+                payload_s: dict[str, Any] = {
+                    "forge_status": forge_status(),
+                    "available_skills": list_blender_skills(),
+                }
+                if wanted:
+                    payload_s["loaded_markdown"] = load_blender_skills([str(x) for x in wanted])
+                return [{"type": "text", "text": json.dumps(payload_s, ensure_ascii=False, indent=2)}], False
+
+            if name == "blender_forge_and_rig":
+                wdir = str(args.get("work_dir") or self.blender.work_dir)
+                mode = str(args.get("mode") or ("hy3d2mv" if args.get("left_image") and args.get("back_image") else "hy3d21"))
+                do_rig = bool(args.get("auto_rig", True))
+                use_ts = bool(args.get("gpu_timeshare", True))
+
+                def _exec_forge() -> dict[str, Any]:
+                    f_res = forge_mesh_hunyuan(
+                        front_image=str(args["front_image"]),
+                        out_dir=wdir,
+                        left_image=args.get("left_image"),
+                        back_image=args.get("back_image"),
+                        mode=mode,
+                    )
+                    out_payload: dict[str, Any] = {"forge": f_res}
+                    if f_res.get("ok") and do_rig:
+                        r_res = autorig_mesh_mia_v2(
+                            mesh_path=f_res["textured_glb"],
+                            out_dir=wdir,
+                            animation_fbx=args.get("animation_fbx"),
+                        )
+                        out_payload["rig"] = r_res
+                        out_payload["ok"] = bool(r_res.get("ok"))
+                    else:
+                        out_payload["ok"] = bool(f_res.get("ok"))
+                    return out_payload
+
+                if use_ts:
+                    with gpu_timeshare_context() as ts_state:
+                        res_fr = _exec_forge()
+                    res_fr["gpu_timeshare"] = ts_state
+                else:
+                    res_fr = _exec_forge()
+                return [{"type": "text", "text": json.dumps(res_fr, ensure_ascii=False, indent=2)}], not bool(res_fr.get("ok"))
+
+            if name == "blender_qa_gate":
+                ov_path = args.get("overlay_out_path") or str(Path(self.blender.work_dir) / "qa_overlay.jpg")
+                qa_rep = evaluate_front_fidelity(
+                    ref_image_path=str(args["reference_image"]),
+                    render_front_path=str(args["render_front_image"]),
+                    overlay_out_path=ov_path,
+                    min_iou=float(args.get("min_iou") or 0.72),
+                    max_mean_delta_e=float(args.get("max_mean_delta_e") or 24.0),
+                    require_rig=False,
+                )
+                blocks_q: list[dict[str, Any]] = [
+                    {"type": "text", "text": json.dumps(qa_rep.to_dict(), ensure_ascii=False, indent=2)}
+                ]
+                if qa_rep.overlay_path and Path(qa_rep.overlay_path).exists():
+                    import base64 as _b64
+                    blocks_q.append(
+                        {
+                            "type": "image",
+                            "data": _b64.b64encode(Path(qa_rep.overlay_path).read_bytes()).decode("ascii"),
+                            "mimeType": "image/jpeg",
+                        }
+                    )
+                return blocks_q, not qa_rep.passed
 
             return [{"type": "text", "text": f"Unknown tool: {name}"}], True
         except Exception as e:

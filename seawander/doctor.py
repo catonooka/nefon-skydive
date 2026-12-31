@@ -11,6 +11,7 @@ import sys
 import urllib.request
 from typing import Any
 
+from .blender_forge import forge_status
 from .blender_session import SeaWanderBlenderSession
 from .desktop_session import create_default_backend
 from .dsh_config import resolve_connection
@@ -50,6 +51,7 @@ def run_doctor(base_url: str = "", check_capture: bool = False) -> dict[str, Any
         "desktop": {},
         "playwright": {},
         "blender": SeaWanderBlenderSession().check_status(),
+        "blender_forge": forge_status(),
         "nefon_server": {},
     }
 
@@ -143,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
     bl = rep.get("blender") or {}
     bl_lbl = f"OK ({bl.get('blender_version')}, {bl.get('cpu_threads')} CPU threads, bridge={'LIVE' if bl.get('live_gui_bridge_connected') else 'headless'})" if bl.get("blender_bin") else "NOT FOUND (install Blender 4.2+ for 3D tools)"
     print(f"  Blender 3D       : {bl_lbl}")
+    bf = rep.get("blender_forge") or {}
+    bf_lbl = f"hy3d21={bf.get('hunyuan3d_21_ready')} hy3d2mv={bf.get('hunyuan3d_2mv_ready')} mia_v2={bf.get('mia_v2_ready')} skills={len(bf.get('skills') or [])}"
+    print(f"  Neural 3D Forge  : {bf_lbl}")
 
     desk = rep["desktop"]
     perm = desk.get("permissions") or {}
