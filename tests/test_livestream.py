@@ -16,10 +16,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from seawander.barge_in import HardwareBargeInGuard, SEAWANDER_SYNTHETIC_TAG
-from seawander.desktop_session import DesktopBackend, DesktopElement
+from seawander.desktop_session import (
+    DESTRUCTIVE_LABEL_RE,
+    SHIFTED_MAC_KEYS,
+    DesktopBackend,
+    DesktopElement,
+    _strip_bidi,
+)
 from seawander.dsh_config import resolve_connection
 from seawander.live_daemon import SeaWanderLiveDaemon
-from seawander.macos_hud import SkydiveHudOverlay
+from seawander.macos_hud import SkydiveHudOverlay, launch_macos_hud_window_script
 from seawander.optical_flow import SpatioTemporalFlowTracker
 from seawander.voice_duplex import FullDuplexVoiceController
 from seawander.ws_client import SeaWanderStreamClient, derive_ws_url
@@ -247,11 +253,22 @@ def test_ws_url_derivation_and_barge_voice_hud() -> None:
     assert vc.feed_transcript("Dừng lại!") == "stop"
     assert len(stops) == 1 and "Dừng lại" in stops[0]
 
-    # HUD safe no-op on Linux (zero crash without macOS PyObjC)
-    hud = SkydiveHudOverlay(enabled=True)
+    # HUD safe no-op on Linux / test env (zero crash without macOS PyObjC)
+    hud = SkydiveHudOverlay(enabled=True, spawn_window=False)
     hud.start()
     hud.update(status_text="Test", mode="REFLEX", latency_ms=120.0, cursor_xy=(100, 200))
     hud.stop()
+    hud_script = launch_macos_hud_window_script()
+    assert "orderFrontRegardless" in hud_script and "makeKeyAndOrderFront" not in hud_script
+
+    # macOS 25.4 shifted keycodes, BiDi stripping & expanded EN/VI Safety Gate
+    for sym in ("*", "+", "?", "!", "@", "%", "("):
+        assert sym in SHIFTED_MAC_KEYS
+    assert _strip_bidi("\u200e7,227,392\u200f") == "7,227,392"
+    for lbl in ("Delete Permanently", "Send Email", "Submit Order", "Confirm Purchase", "Xóa vĩnh viễn", "Thanh toán ngay"):
+        assert DESTRUCTIVE_LABEL_RE.search(lbl), f"Expected blocked: {lbl}"
+    for safe in ("Open Calculator", "Next Page", "Clear"):
+        assert not DESTRUCTIVE_LABEL_RE.search(safe), f"Unexpected block: {safe}"
 
     # SH-4 AAPT 60Hz local guard execution (wait_done_ax verifies Calculator Display change in <40ms!)
     be = MockCalculatorBackend(initial_expr="25600+30000")

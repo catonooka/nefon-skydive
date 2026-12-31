@@ -681,6 +681,7 @@ def main() -> int:
     ap.add_argument("--tail-skip", type=float, default=0.30)
     ap.add_argument("--min-keep", type=int, default=4)
     ap.add_argument("--ghost-cold", type=int, default=0)
+    ap.add_argument("--vram-only", type=int, default=0)
     args = ap.parse_args()
 
     def make_daemon() -> SeaWanderLiveDaemon:
@@ -693,6 +694,7 @@ def main() -> int:
             reflex_tail_skip=args.tail_skip,
             reflex_min_keep=args.min_keep,
             reflex_ghost_cold=args.ghost_cold,
+            reflex_vram_only=args.vram_only,
         )
 
     wanted = {x.strip().upper() for x in args.tasks.split(",") if x.strip()}

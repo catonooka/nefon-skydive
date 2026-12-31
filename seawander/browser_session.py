@@ -401,7 +401,7 @@ class SeaWanderBrowserSession:
 
     def navigate(self, url: str) -> Observation:
         self.start()
-        if not url.startswith(("http://", "https://")):
+        if not url.startswith(("http://", "https://", "file://")):
             url = "https://" + url
         t0 = time.perf_counter()
         p = self.page

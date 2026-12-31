@@ -39,12 +39,21 @@ DESTRUCTIVE_LABEL_RE = re.compile(
     r"\b("
     r"empty\s+trash|erase(\s+all|\s+disk)?|format(\s+disk)?|delete\s+permanently|"
     r"permanently\s+delete|destroy|wipe|factory\s+reset|uninstall|"
-    r"pay\s+now|confirm\s+pay(ment)?|complete\s+purchase|place\s+order|buy\s+now|"
+    r"pay\s+now|confirm\s+pay(ment)?|complete\s+purchase|confirm\s+purchase|"
+    r"place\s+order|submit\s+order|buy\s+now|send\s+email|"
     r"send\s+money|transfer\s+funds|wire\s+transfer|authorize\s+charge|"
-    r"shut\s+down|restart\s+now|log\s+out"
+    r"shut\s+down|restart\s+now|log\s+out|"
+    r"xóa\s+vĩnh\s+viễn|dọn\s+sạch\s+thùng\s+rác|định\s+dạng(\s+ổ\s+đĩa)?|"
+    r"thanh\s+toán\s+ngay|chuyển\s+tiền"
     r")\b",
     re.IGNORECASE,
 )
+
+_BIDI_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def _strip_bidi(text: str) -> str:
+    return _BIDI_RE.sub("", text).strip()
 
 # macOS AX roles categorized by color (matching Web SoM palette so VLM grounding transfers!)
 ROLE_COLORS: dict[str, str] = {
@@ -94,6 +103,13 @@ MAC_KEYCODES: dict[str, int] = {
     "f9": 101, "f10": 109, "f11": 103, "f12": 111,
     "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
     "left": 123, "right": 124, "down": 125, "up": 126,
+}
+
+# Shifted US-ANSI punctuation/operator characters emitted by CAB (e.g. K *, K +, K ?)
+SHIFTED_MAC_KEYS: dict[str, str] = {
+    "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
+    "(": "9", ")": "0", "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\",
+    ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/", "~": "`",
 }
 
 MODIFIER_ALIASES: dict[str, str] = {
@@ -595,6 +611,8 @@ class MacOSDesktopBackend(DesktopBackend):
 
         elements: list[DesktopElement] = []
         seen_centers: list[tuple[int, int, str]] = []
+        static_readouts = 0
+        max_static_readouts = 16
         t_deadline = time.perf_counter() + timeout_s
         nodes_visited = 0
         max_nodes = 1400
@@ -628,7 +646,16 @@ class MacOSDesktopBackend(DesktopBackend):
                 role in INTERACTIVE_AX_ROLES
                 or ("AXPress" in actions and role in ("AXStaticText", "AXGroup", "AXImage", "AXRow", "AXCell"))
             )
-            if not is_interactive:
+            is_static_readout = False
+            if not is_interactive and role == "AXStaticText" and static_readouts < max_static_readouts:
+                raw_st = self._ax_attr(node, "AXValue")
+                if raw_st is not None and not isinstance(raw_st, (list, dict)):
+                    st_clean = _strip_bidi(str(raw_st))
+                    # Capture Calculator LCD display readouts & SwiftUI sidebar/status static text (macOS 15+/25+)
+                    if st_clean and len(st_clean) <= 120:
+                        if app_name == "Calculator" or (2 <= len(st_clean) <= 60 and depth <= 10):
+                            is_static_readout = True
+            if not is_interactive and not is_static_readout:
                 continue
 
             rect = self._ax_rect(node)
@@ -645,22 +672,25 @@ class MacOSDesktopBackend(DesktopBackend):
             cy = max(1, min(lh - 2, y + h // 2))
 
             # Label extraction
-            label = (
-                str(self._ax_attr(node, "AXTitle") or "").strip()
-                or str(self._ax_attr(node, "AXDescription") or "").strip()
-                or str(self._ax_attr(node, "AXPlaceholderValue") or "").strip()
-                or str(self._ax_attr(node, "AXHelp") or "").strip()
+            label = _strip_bidi(
+                str(self._ax_attr(node, "AXTitle") or "")
+                or str(self._ax_attr(node, "AXDescription") or "")
+                or str(self._ax_attr(node, "AXPlaceholderValue") or "")
+                or str(self._ax_attr(node, "AXHelp") or "")
             )
             raw_val = self._ax_attr(node, "AXValue")
             val_str = ""
             if role == "AXSecureTextField":
                 val_str = "***" if raw_val else ""
             elif raw_val is not None and not isinstance(raw_val, (list, dict)):
-                s = str(raw_val).strip()
+                s = _strip_bidi(str(raw_val))
                 if len(s) <= 120:
                     val_str = s
                 if not label and role in ("AXStaticText", "AXLink", "AXMenuItem") and s:
-                    label = s[:80]
+                    if app_name == "Calculator" and role == "AXStaticText":
+                        label = "Display"
+                    else:
+                        label = s[:80]
 
             # Deduplicate nearly identical center + role
             dup = False
@@ -671,6 +701,8 @@ class MacOSDesktopBackend(DesktopBackend):
             if dup:
                 continue
             seen_centers.append((cx, cy, role))
+            if is_static_readout:
+                static_readouts += 1
 
             enabled_raw = self._ax_attr(node, "AXEnabled")
             enabled = True if enabled_raw is None else bool(enabled_raw)
@@ -695,8 +727,15 @@ class MacOSDesktopBackend(DesktopBackend):
                 )
             )
 
-        # Sort top-to-bottom, left-to-right (dialogs first!) and renumber 1..N
-        elements.sort(key=lambda e: (not e.in_dialog, e.bbox[1] // 24, e.bbox[0]))
+        # Sort top-to-bottom, left-to-right (dialogs first, window controls before MenuBar!) and renumber 1..N
+        elements.sort(key=lambda e: (not e.in_dialog, e.role == "AXMenuBarItem", e.bbox[1] // 24, e.bbox[0]))
+        # On macOS 15+/25+ Calculator, two StaticText nodes appear in the LCD: top=Expression, bottom=Display (result).
+        if app_name == "Calculator":
+            calc_displays = [e for e in elements if e.role == "AXStaticText" and e.label == "Display"]
+            if len(calc_displays) >= 2:
+                calc_displays.sort(key=lambda e: e.bbox[1])
+                for expr_el in calc_displays[:-1]:
+                    expr_el.label = "Expression"
         for idx, el in enumerate(elements, start=1):
             el.id = idx
         return elements, dialogs
@@ -816,10 +855,39 @@ class MacOSDesktopBackend(DesktopBackend):
     def type_unicode(self, text: str) -> None:
         if not self._has_quartz():
             raise RuntimeError("Quartz framework not available for type_unicode")
+        if not text:
+            return
         Quartz = self._m["Quartz"]
         from .barge_in import tag_synthetic_cgevent
 
-        # Send in small chunks via CGEventKeyboardSetUnicodeString (handles full UTF-8 / Vietnamese!)
+        # 1) Pure numeric / math strings (e.g. Calculator "1024*7058="): use real macOS virtual
+        #    keycodes (macOS 25+ SwiftUI Calculator ignores keycode=0 / paste for keypad input).
+        _KEYCODE_CHARS = set("0123456789+-*/=.()%\n\t")
+        if all(ch in _KEYCODE_CHARS for ch in text):
+            for ch in text:
+                if ch == "\n":
+                    self.press_hotkey(["return"])
+                elif ch == "\t":
+                    self.press_hotkey(["tab"])
+                elif ch in SHIFTED_MAC_KEYS:
+                    self.press_hotkey(["shift", SHIFTED_MAC_KEYS[ch]])
+                elif ch in MAC_KEYCODES:
+                    self.press_hotkey([ch])
+            return
+
+        # 2) General text (EN + Vietnamese UTF-8 + symbols): clipboard paste with save/restore is
+        #    100% immune to macOS Vietnamese Telex/VNI IME corruption and Quartz keycode=0 quirks.
+        try:
+            prev_clip = subprocess.run(["pbpaste"], capture_output=True, timeout=1.0).stdout
+            subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=True, timeout=1.0)
+            self.press_hotkey(["cmd", "v"])
+            time.sleep(0.06)
+            subprocess.run(["pbcopy"], input=prev_clip, check=False, timeout=1.0)
+            return
+        except Exception:
+            pass
+
+        # 3) Fallback per-char CGEventKeyboardSetUnicodeString
         for ch in text:
             if ch == "\n":
                 self.press_hotkey(["return"])
@@ -831,11 +899,13 @@ class MacOSDesktopBackend(DesktopBackend):
             u_len = len(utf16) // 2
             ev_down = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, 0, True))
             ev_up = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, 0, False))
+            Quartz.CGEventSetFlags(ev_down, 0)
+            Quartz.CGEventSetFlags(ev_up, 0)
             Quartz.CGEventKeyboardSetUnicodeString(ev_down, u_len, ch)
-            Quartz.CGEventKeyboardSetUnicodeString(ev_up, u_len, ch)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_down)
+            time.sleep(0.004)
             Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
-            time.sleep(0.006)
+            time.sleep(0.008)
 
     def press_hotkey(self, keys: list[str]) -> None:
         if not self._has_quartz():
@@ -860,19 +930,27 @@ class MacOSDesktopBackend(DesktopBackend):
 
         if main_key is None:
             raise ValueError(f"No non-modifier key in hotkey: {keys}")
+        if main_key in SHIFTED_MAC_KEYS:
+            flags |= Quartz.kCGEventFlagMaskShift
+            main_key = SHIFTED_MAC_KEYS[main_key]
         keycode = MAC_KEYCODES.get(main_key)
         if keycode is None:
+            # Graceful Unicode fallback for single printable characters with no modifiers
+            if flags == 0 and len(main_key) == 1:
+                self.type_unicode(main_key)
+                return
             raise ValueError(f"Unsupported key in macOS hotkey: {main_key!r}")
 
         from .barge_in import tag_synthetic_cgevent
 
         ev_down = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, keycode, True))
         ev_up = tag_synthetic_cgevent(Quartz, Quartz.CGEventCreateKeyboardEvent(None, keycode, False))
-        if flags:
-            Quartz.CGEventSetFlags(ev_down, flags)
-            Quartz.CGEventSetFlags(ev_up, flags)
+        Quartz.CGEventSetFlags(ev_down, flags)
+        Quartz.CGEventSetFlags(ev_up, 0)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_down)
-        time.sleep(0.015)
+        time.sleep(0.008)
+        Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
+        time.sleep(0.012)
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev_up)
 
     def open_or_focus_app(self, app_name: str) -> str:

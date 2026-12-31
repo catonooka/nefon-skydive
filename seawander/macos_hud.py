@@ -12,7 +12,11 @@ Gracefully degrades to a silent no-op controller on Linux or headless CI environ
 
 from __future__ import annotations
 
+import json
+import os
 import platform
+import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -32,29 +36,76 @@ class HudState:
 class SkydiveHudOverlay:
     """Thread-safe controller for the macOS click-through Skydive overlay."""
 
-    def __init__(self, enabled: bool = True) -> None:
+    def __init__(self, enabled: bool = True, spawn_window: bool = True) -> None:
         self.enabled = enabled and (platform.system() == "Darwin")
+        self.spawn_window = spawn_window
         self._lock = threading.Lock()
         self._state = HudState()
         self._running = False
         self._proc: Any = None
 
+    def _should_spawn_proc(self) -> bool:
+        if not self.enabled or not self.spawn_window:
+            return False
+        if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("SEAWANDER_NO_HUD_PROC") == "1":
+            return False
+        return True
+
+    def _push_proc_state(self) -> None:
+        proc = self._proc
+        if proc is None or proc.poll() is not None or proc.stdin is None:
+            return
+        payload = {
+            "status": self._state.status_text,
+            "mode": self._state.mode,
+            "latency_ms": round(self._state.latency_ms, 1),
+            "cursor": list(self._state.cursor_xy) if self._state.cursor_xy else None,
+            "highlights": list(self._state.highlights),
+        }
+        try:
+            proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
+            proc.stdin.flush()
+        except Exception:
+            pass
+
     def start(self) -> bool:
         if not self.enabled or self._running:
             return False
-        # Note: AppKit NSWindow must run on a process main thread on macOS.
-        # Launch an ultra-lightweight child HUD helper only when running interactively on macOS
-        # so we never collide with dsh/MCP worker threads or crash NSApplication!
+        # AppKit NSWindow must run on a process main thread on macOS.
+        # Spawn a lightweight non-activating child HUD helper so we never collide with
+        # MCP/worker threads or steal focus from the target app.
         self._running = True
+        if self._should_spawn_proc():
+            try:
+                self._proc = subprocess.Popen(
+                    [sys.executable, "-c", launch_macos_hud_window_script()],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                )
+                with self._lock:
+                    self._push_proc_state()
+            except Exception:
+                self._proc = None
         return True
 
     def stop(self) -> None:
         self._running = False
         if self._proc is not None:
             try:
-                self._proc.terminate()
+                if self._proc.stdin is not None:
+                    self._proc.stdin.close()
             except Exception:
                 pass
+            try:
+                self._proc.terminate()
+                self._proc.wait(timeout=0.5)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
             self._proc = None
 
     def update(
@@ -78,6 +129,7 @@ class SkydiveHudOverlay:
             if highlights is not None:
                 self._state.highlights = list(highlights)
             self._state.updated_at = time.perf_counter()
+            self._push_proc_state()
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -157,6 +209,7 @@ def stdin_reader():
     AppKit.NSApp.terminate_(None)
 
 app = AppKit.NSApplication.sharedApplication()
+app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyProhibited)
 scr = AppKit.NSScreen.mainScreen().frame()
 win = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
     scr, AppKit.NSWindowStyleMaskBorderless, AppKit.NSBackingStoreBuffered, False
@@ -164,11 +217,12 @@ win = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
 win.setOpaque_(False)
 win.setBackgroundColor_(AppKit.NSColor.clearColor())
 win.setIgnoresMouseEvents_(True)
+win.setHidesOnDeactivate_(False)
 win.setLevel_(AppKit.NSFloatingWindowLevel + 2)
 win.setCollectionBehavior_(AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces | AppKit.NSWindowCollectionBehaviorStationary)
 view = HudView.alloc().initWithFrame_(scr)
 win.setContentView_(view)
-win.makeKeyAndOrderFront_(None)
+win.orderFrontRegardless()
 threading.Thread(target=stdin_reader, daemon=True).start()
 class Tick(NSObject):
     def fire_(self, timer):

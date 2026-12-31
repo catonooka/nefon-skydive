@@ -12,6 +12,7 @@ same single endpoint & `NEFON_API_KEY` as `dsh`, pairing:
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 import uuid
@@ -91,6 +92,7 @@ class SeaWanderLiveDaemon:
         reflex_tail_skip: float = 0.30,
         reflex_min_keep: int = 4,
         reflex_ghost_cold: int = 0,
+        reflex_vram_only: int = 0,
     ) -> None:
         self.backend = backend or create_default_backend()
         conn = resolve_connection(base_url_override=base_url, api_key_override=api_key)
@@ -102,6 +104,7 @@ class SeaWanderLiveDaemon:
         self.reflex_tail_skip = reflex_tail_skip
         self.reflex_min_keep = reflex_min_keep
         self.reflex_ghost_cold = reflex_ghost_cold
+        self.reflex_vram_only = reflex_vram_only
 
         self.client = SeaWanderStreamClient(self.base_url, self.api_key)
         self.ring = LiveScreenRingBuffer(self.backend, target_fps=target_fps)
@@ -192,9 +195,17 @@ class SeaWanderLiveDaemon:
         results: list[dict[str, Any]] = []
         halt_status: str | None = None
         aapt_done_answer: str = ""
-        # Snapshot pre-chunk AX values by label so WD ("wait_done_ax") detects exact value updates!
+        # Snapshot pre-chunk AX values by label (plus StaticText readouts) so WD ("wait_done_ax") detects exact value updates!
+        def _clean_ax_val(v: str) -> str:
+            return re.sub(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", v or "").strip()
+
         pre_ax_vals: dict[str, str] = {
-            e.label.lower(): e.value for e in self.ax_cache.elements if e.label
+            e.label.lower(): _clean_ax_val(e.value) for e in self.ax_cache.elements if e.label
+        }
+        pre_static_vals: dict[int, str] = {
+            e.id: _clean_ax_val(e.value or e.label)
+            for e in self.ax_cache.elements
+            if e.role == "AXStaticText"
         }
         has_aapt_done = any(a.get("type") == "wait_done_ax" for a in actions)
 
@@ -283,7 +294,9 @@ class SeaWanderLiveDaemon:
                     txt = str(act.get("text", ""))
                     self.backend.type_unicode(txt)
                     if act.get("press_enter"):
-                        self.backend.press_hotkey(["return"])
+                        # macOS Calculator treats Return after '=' as "repeat last operation" (e.g. ×7058 again!)
+                        if not (expected_app == "Calculator" and txt.rstrip().endswith("=")):
+                            self.backend.press_hotkey(["return"])
                     results.append({"type": atype, "len": len(txt), "ok": True, "ms": round((time.perf_counter() - t0) * 1000.0, 1)})
 
                 elif atype == "hotkey":
@@ -357,6 +370,7 @@ class SeaWanderLiveDaemon:
                     match_s = str(act.get("match", "")).strip().lower()
                     timeout_s = max(0.1, min(10.0, int(act.get("timeout_ms", 1200)) / 1000.0))
                     old_val = next((v for k, v in pre_ax_vals.items() if match_s in k), None)
+                    generic_display = match_s in ("display", "result", "output", "status", "value")
                     deadline = time.perf_counter() + timeout_s
                     got_val = ""
                     while time.perf_counter() < deadline:
@@ -365,11 +379,22 @@ class SeaWanderLiveDaemon:
                             break
                         self.ax_cache.refresh_if_needed(logical_size, force=True)
                         for el in self.ax_cache.elements:
-                            if match_s in el.label.lower() or match_s in el.value.lower():
-                                cur_v = (el.value or el.label).strip()
+                            clean_v = _clean_ax_val(el.value)
+                            clean_l = _clean_ax_val(el.label)
+                            if match_s in clean_l.lower() or match_s in clean_v.lower():
+                                cur_v = clean_v or clean_l
                                 if cur_v and (old_val is None or cur_v != old_val):
                                     got_val = cur_v
                                     break
+                        if not got_val and generic_display:
+                            # macOS 25.4+ fallback: match any AXStaticText readout whose value changed
+                            for el in self.ax_cache.elements:
+                                if el.role == "AXStaticText":
+                                    cur_v = _clean_ax_val(el.value or el.label)
+                                    prev_v = pre_static_vals.get(el.id)
+                                    if cur_v and (prev_v is None or cur_v != prev_v):
+                                        got_val = cur_v
+                                        break
                         if got_val:
                             break
                         time.sleep(0.015)
@@ -440,6 +465,7 @@ class SeaWanderLiveDaemon:
             self.ring.start()
             last_seq = 0
             last_step_failed = False
+            last_action_err = ""
 
             for step in range(1, max_steps + 1):
                 if self.barge_in.abort_event.is_set():
@@ -482,6 +508,10 @@ class SeaWanderLiveDaemon:
                         use_pre_seq = self._pre_enc_seq
                     self._pre_enc_seq = -1
 
+                eff_delta_ax = delta_ax
+                if last_action_err:
+                    eff_delta_ax = (f"{delta_ax} " if delta_ax else "") + f"LAST_ACTION_ERROR=\"{last_action_err[:120]}\""
+                    last_action_err = ""
                 hdr: dict[str, Any] = {
                     "session_id": sid,
                     "seq": step,
@@ -497,7 +527,7 @@ class SeaWanderLiveDaemon:
                     "dt_ms": pkt.flow.dt_ms,
                     "motion": motion_hdr,
                     "ax_text": full_ax if (step == 1 or switched) else "",
-                    "ax_delta": delta_ax,
+                    "ax_delta": eff_delta_ax,
                     "voice_partial": v_partial,
                     "force_keyframe": (step == 1 or switched),
                     "force_act": (step == 1 or switched or last_step_failed or bool(v_partial) or sparse_ax or pkt.flow.ui_state == "SETTLED_EDGE"),
@@ -506,6 +536,7 @@ class SeaWanderLiveDaemon:
                     "reflex_tail_skip": self.reflex_tail_skip,
                     "reflex_min_keep": self.reflex_min_keep,
                     "reflex_ghost_cold": self.reflex_ghost_cold,
+                    "reflex_vram_only": self.reflex_vram_only,
                 }
 
                 resp = self.client.step_frame(hdr, b"" if use_pre_seq >= 0 else send_jpeg)
@@ -597,6 +628,13 @@ class SeaWanderLiveDaemon:
                         rich_ax=not sparse_ax,
                     )
                     total_actions += sum(1 for r in act_res if r.get("ok"))
+                    failed_acts = [r for r in act_res if not r.get("ok")]
+                    if failed_acts:
+                        last_step_failed = True
+                        last_action_err = "; ".join(
+                            str(r.get("error") or r.get("invariant_break") or ("timeout" if r.get("timeout") else r.get("type")))
+                            for r in failed_acts[:3]
+                        )
                     rec["action_results"] = act_res
                     trace.append(rec)
                     if halt == "aapt_done":

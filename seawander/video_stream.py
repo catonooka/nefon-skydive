@@ -163,8 +163,8 @@ class FastAXCache:
         elements, dialogs = self.backend.collect_elements(
             logical_size=logical_size,
             target_app=target_app,
-            max_elements=70,
-            timeout_s=0.25,
+            max_elements=85,
+            timeout_s=0.65,
         )
         self._last_app = app_name
         self._last_win = win_title
@@ -179,7 +179,7 @@ class FastAXCache:
         full_lines: list[str] = [f"App={app_name} Win=\"{win_title}\""]
         if dialogs:
             full_lines.append("DIALOGS=" + "|".join(dialogs[:3]))
-        for e in elements[:55]:
+        for e in elements[:80]:
             sr = e.role[2:] if e.role.startswith("AX") else e.role
             s = f"[{e.id}]<{sr}>\"{e.label[:45]}\""
             if e.value:
@@ -197,7 +197,7 @@ class FastAXCache:
             delta_txt = full_txt
         else:
             changes: list[str] = []
-            for e in elements[:55]:
+            for e in elements[:80]:
                 old = self._prev_sig.get(e.id)
                 cur = (e.role, e.label, e.value)
                 if old != cur:
