@@ -18,7 +18,9 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import traceback
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -47,35 +49,39 @@ from seawander.live_daemon import SeaWanderLiveDaemon
 from seawander.ws_client import SeaWanderStreamClient
 
 
-SERVER_INFO = {"name": "seawander", "version": "1.1.0"}
+SERVER_INFO = {"name": "seawander", "version": "1.1.1"}
 PROTOCOL_VERSION = "2025-03-26"
 
+_DIRECT_HANDOFF_TOOLS = (
+    "run_task",
+    "desktop_live_task",
+    "desktop_guide",
+    "desktop_apps",
+    "close",
+)
+
 SERVER_INSTRUCTIONS = (
-    "You have access to `seawander` v1.0.0 — a real-time Skydive-class Computer-Use Agent (CUA) engine combining:\n"
-    "1) **Real-Time LiveStream macOS Desktop Control (`desktop_live_task`, `desktop_guide`, `desktop_run_task`):**\n"
-    "   - **`desktop_live_task` (PREFERRED for fast interactive macOS workflows!):** Streams live screen frames at 15–30 FPS "
-    "over persistent Binary WebSocket (`/v1/seawander/stream`) into Nefon's 4-GPU Resident BF16 Delta-ViT (~12ms warm) + "
-    "Causal Video KV Tube + 1-Pass Jev-CUA Gate + Compact Action Bytecode (CAB) MPC chunking, with 60 FPS Skydive HUD, "
-    "Safety Gate, and <10ms hardware human Barge-In.\n"
-    "   - **`desktop_guide`**: Skydive-style App Guidance mode — highlights target buttons on screen via the transparent HUD "
-    "without clicking, guiding the user step-by-step.\n"
-    "   - **`desktop_run_task`**: Two-Brain S1/S2 macOS desktop agent (supports `live_stream=true` or classic JSON-loop fallback).\n"
-    "   - `desktop_apps`, `desktop_observe`, `desktop_act`: Low-level single-step tools with Retina Set-of-Mark "
-    "badges `[1], [2]...`, Background `AXPress` (no mouse hijack), and Safety Gate on destructive actions.\n"
-    "   - **`jev_decide`**: Native 1-pass exact-label logit probability & Shannon entropy classifier via Nefon `POST /v1/decide` (0 decode steps).\n"
-    "2) **Web Browser Automation (Playwright, Shadow DOM + Iframe + Canvas + Multi-Tab):**\n"
-    "   - **`run_task` (PREFERRED for any multi-step web task!):** Delegates navigation, clicking, form-filling, "
-    "pagination, Shadow DOM, iframes, canvas clicks, multi-tab flows, and completion validation in ONE fast tool call.\n"
-    "   - `navigate`, `observe`, `act`, `extract`, `close`: Low-level single-step browser controls when you only need a single page read.\n"
-    "3) **Blender 3D Modeling, Neural Image-to-3D, Auto-Rigging, Lookdev & Animation (`blender_skills`, `blender_forge_and_rig`, `blender_qa_gate`, `blender_run_task`, `blender_exec`, `blender_render_views`, `blender_status`):**\n"
-    "   - **`blender_forge_and_rig` (PREFERRED for 2D-image organic/anime character -> 3D + Rig):** Generates studio-grade "
-    "3D mesh & UV texture via local Hunyuan3D-2.1 / Hunyuan3D-2mv (multi-view) and auto-rigs with Make-It-Animatable v2 "
-    "(with automatic safe GPU Time-Share for `nefon-dsv41.service`), outputting native `.blend`/`.glb` ready for Blender lookdev.\n"
-    "   - **`blender_skills`**: Progressive-disclosure loader for SeaWander's 6 modular Blender `SKILL.md` guides.\n"
-    "   - **`blender_qa_gate`**: Strict BlenderGym-style quantitative fidelity gate (Silhouette IoU, Aspect Error, CIELAB Color Delta-E + visual diff overlay).\n"
-    "   - **`blender_run_task` / `blender_exec` / `blender_render_views`**: Closed-loop Blender 4.2+ scene building, toon lookdev, texture-swap blinking, animation & H.264 MP4 rendering on CPU Cycles (zero VRAM contention) or live Blender GUI.\n"
-    "PERFORMANCE RULE: Whenever a user asks to operate a macOS app, browse across 2+ UI steps, or model/animate in Blender, ALWAYS "
-    "prefer ONE `desktop_live_task` (or `desktop_run_task`), ONE `run_task`, or ONE `blender_run_task` call instead of chaining slow turn-by-turn calls."
+    "MANDATORY AUTO-ROUTING POLICY — `seawander` IS YOUR PRIMARY FAST BROWSER & DESKTOP AUTOMATION ENGINE:\n"
+    "The user will ask in plain natural Vietnamese or English WITHOUT mentioning 'SeaWander' "
+    "(e.g. 'giúp tôi nhập liệu file Excel này lên trang web', 'mở Chrome lọc đơn hàng và tải CSV', "
+    "'mở Calculator tính...', 'vào cổng phê duyệt xử lý popup', 'chỉ giúp tôi nút X ở đâu').\n"
+    "ALWAYS route automatically as follows — NEVER say you cannot open/click a browser, NEVER ask the user to enable a plugin, "
+    "and NEVER fall back to slow built-in `computer_use` / `cua_run_code` or plain `web_fetch` when UI interaction is needed:\n"
+    "1) **ANY Web / Chrome / Browser / Form / Excel-to-Web / Portal / Download Task -> CALL `run_task` IMMEDIATELY (1 call!):**\n"
+    "   - Handles opening URLs, clicking buttons, filling multi-row forms, dismissing popups/modals, piercing Shadow DOM & iframes, "
+    "switching tabs (e.g. OTP Vault), filtering/reconciling multi-page tables, and downloading CSV/PDF/reports in ONE fast autonomous call.\n"
+    "   - **EXCEL / CSV -> WEB DATA ENTRY:** Whenever the user references an `.xlsx`, `.csv`, `.tsv`, or `.json` file to enter into a web page, "
+    "pass its path directly in `run_task(url=..., goal=..., data_file='/path/to/file.xlsx')`! SeaWander parses `.xlsx`/`.csv` natively with full "
+    "UTF-8/Vietnamese support (zero external dependencies — do NOT waste turns writing bash/openpyxl scripts first!).\n"
+    "   - Do NOT use `web_fetch` or `curl` for interactive web forms, tables with JS pagination/filters, popups, or button-triggered downloads — ALWAYS use `run_task`!\n"
+    "2) **ANY Native Desktop App Control (macOS Calculator, Notes, Finder, Excel, Mail, Settings, Chrome window) -> CALL `desktop_live_task` IMMEDIATELY (1 call!):**\n"
+    "   - Streams live video over Nefon's 4-GPU Delta-ViT + Compact Action Bytecode (sub-second reaction, 60 FPS HUD, <10ms human Barge-In).\n"
+    "   - NEVER use slow built-in `computer_use` / `cua_run_code`!\n"
+    "3) **Visual UI Guidance ('chỉ cho tôi chỗ bấm', 'hướng dẫn tôi tìm nút X', 'show me where X is without clicking') -> CALL `desktop_guide` IMMEDIATELY!**\n"
+    "4) **TWO-PHASE SAFETY GATE (STRICT):** Destructive actions (Delete All, Xóa toàn bộ, Empty Trash, Pay Now, Transfer, Wipe) "
+    "are ALWAYS blocked on first attempt — there is NO single-turn bypass! When `run_task` or `desktop_live_task` returns "
+    "`status='needs_confirmation'` with a `confirmation_token`, you MUST STOP calling tools immediately, tell the user which "
+    "destructive button was blocked, and wait for their explicit confirmation in a NEW reply before retrying with that `confirmation_token`."
 )
 
 
@@ -190,7 +196,10 @@ TOOLS = [
                 "goal": {"type": "string", "description": "Detailed desktop task objective."},
                 "target_app": {"type": "string", "description": "Optional macOS app name to open/focus before starting."},
                 "max_steps": {"type": "integer", "description": "Maximum streaming steps (default 24)."},
-                "allow_destructive": {"type": "boolean", "description": "Allow destructive actions without pausing (default false)."},
+                "confirmation_token": {
+                    "type": "string",
+                    "description": "One-time Safety Gate token returned by a prior `needs_confirmation` pause. ONLY pass after stopping and receiving explicit human confirmation in a new user message.",
+                },
                 "enable_hud": {"type": "boolean", "description": "Show 60 FPS transparent Skydive overlay HUD on macOS (default true)."},
                 "enable_voice": {"type": "boolean", "description": "Enable full-duplex voice steering & instant stop (default false)."},
                 "target_fps": {"type": "number", "description": "Local in-memory capture rate for optical flow tracker (default 15.0)."},
@@ -316,13 +325,27 @@ TOOLS = [
     },
     {
         "name": "run_task",
-        "description": "Run an autonomous SeaWander Two-Brain web browser workflow from url to achieve goal, with automatic modal handling, Shadow/Iframe/Canvas grounding, loop recovery, and Validator verification.",
+        "description": (
+            "PRIMARY FAST WEB/CHROME AUTOMATION TOOL: Autonomously opens a URL in a real browser and completes "
+            "multi-step user tasks in ONE fast call — including Excel/CSV -> Web form data entry (pass `data_file`), "
+            "filtering/summing multi-page tables, dismissing modals/popups, piercing Shadow DOM & iframes, switching tabs "
+            "(OTP/auth), downloading CSV/PDF reports, and verifying completion (with Safety Gate on destructive buttons). "
+            "ALWAYS prefer this over `web_fetch` or slow `computer_use` for ANY interactive website/portal task."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "url": {"type": "string", "description": "Starting URL."},
-                "goal": {"type": "string", "description": "Detailed task objective and expected output."},
-                "max_steps": {"type": "integer", "description": "Maximum steps (default 14)."},
+                "url": {"type": "string", "description": "Starting HTTP(S) URL of the website or web portal."},
+                "goal": {"type": "string", "description": "Clear natural-language task objective and exact expected output."},
+                "data_file": {
+                    "type": "string",
+                    "description": "Optional absolute path to a local Excel (.xlsx), CSV (.csv), TSV (.tsv), or JSON file whose rows should be entered/reconciled on the website (parsed natively with full UTF-8/Vietnamese support).",
+                },
+                "max_steps": {"type": "integer", "description": "Maximum steps (default 14; auto-expanded when data_file has multiple rows)."},
+                "confirmation_token": {
+                    "type": "string",
+                    "description": "One-time Safety Gate token returned by a prior `needs_confirmation` pause. ONLY pass after stopping and receiving explicit human confirmation in a new user message.",
+                },
             },
             "required": ["url", "goal"],
         },
@@ -454,6 +477,7 @@ class SeaWanderMcpServer:
             viewport=(1280, 800),
             headless=_env_flag("SEAWANDER_HEADLESS", _env_flag("SKYDIVE_HEADLESS", True)),
             artifact_dir=art_dir,
+            safe_mode=_env_flag("SEAWANDER_SAFE_MODE", _env_flag("SKYDIVE_SAFE_MODE", True)),
         )
         self.desktop = SeaWanderDesktopSession(
             backend=desktop_backend,
@@ -464,6 +488,42 @@ class SeaWanderMcpServer:
         self.blender = SeaWanderBlenderSession(
             work_dir=os.environ.get("SEAWANDER_BLENDER_DIR") or str(Path.home() / ".seawander" / "blender"),
         )
+        # Two-phase Safety Gate tokens (prevents single-turn LLM self-authorization on destructive buttons!)
+        self._pending_confirmations: dict[str, dict[str, Any]] = {}
+        self._min_confirm_delay_s: float = float(os.environ.get("SEAWANDER_MIN_CONFIRM_DELAY_S", "4.0"))
+
+    def _issue_confirmation_token(self, scope: str, detail: str) -> str:
+        tok = f"SW-CONFIRM-{uuid.uuid4().hex[:8].upper()}"
+        self._pending_confirmations[tok] = {
+            "scope": scope,
+            "detail": detail,
+            "created_at": time.monotonic(),
+        }
+        # Prune old tokens (> 15 min)
+        now = time.monotonic()
+        for k in list(self._pending_confirmations.keys()):
+            if now - self._pending_confirmations[k]["created_at"] > 900.0:
+                self._pending_confirmations.pop(k, None)
+        return tok
+
+    def _consume_confirmation_token(self, token: str, scope: str) -> tuple[bool, str]:
+        tok = (token or "").strip()
+        if not tok:
+            return False, ""
+        rec = self._pending_confirmations.get(tok)
+        if not rec or rec.get("scope") != scope:
+            return False, (
+                "SAFETY GATE REJECTED: Invalid or unknown confirmation_token. "
+                "Stop and ask the user to confirm after receiving a real `needs_confirmation` token."
+            )
+        age = time.monotonic() - float(rec["created_at"])
+        if age < self._min_confirm_delay_s:
+            return False, (
+                f"SAFETY GATE REJECTED: confirmation_token '{tok}' was replayed immediately ({age:.1f}s) in the same turn "
+                "without waiting for the human user to reply! STOP calling tools right now and ask the user for explicit confirmation."
+            )
+        self._pending_confirmations.pop(tok, None)
+        return True, ""
 
     def _obs_blocks(self, obs: Observation, prefix: str = "") -> list[dict[str, Any]]:
         txt = (prefix + "\n\n" if prefix else "") + obs.format_prompt_text()
@@ -570,6 +630,13 @@ class SeaWanderMcpServer:
                 return blocks, res.status == "error"
 
             if name == "desktop_live_task":
+                tok_arg = str(args.get("confirmation_token") or "").strip()
+                allow_destr = False
+                if tok_arg:
+                    tok_ok, tok_err = self._consume_confirmation_token(tok_arg, "desktop")
+                    if not tok_ok:
+                        return [{"type": "text", "text": json.dumps({"status": "needs_confirmation", "error": tok_err}, ensure_ascii=False, indent=2)}], False
+                    allow_destr = True
                 daemon = SeaWanderLiveDaemon(
                     backend=self.desktop.backend,
                     target_fps=float(args.get("target_fps") or 15.0),
@@ -581,9 +648,17 @@ class SeaWanderMcpServer:
                     goal=str(args["goal"]),
                     target_app=args.get("target_app") or None,
                     max_steps=int(args.get("max_steps") or 24),
-                    allow_destructive=bool(args.get("allow_destructive", False)),
+                    allow_destructive=allow_destr,
                 )
-                return [{"type": "text", "text": json.dumps(lres.to_dict(), ensure_ascii=False, indent=2)}], lres.status == "error"
+                payload_l = lres.to_dict()
+                if lres.status == "needs_confirmation":
+                    tok = self._issue_confirmation_token("desktop", lres.final_answer)
+                    payload_l["confirmation_token"] = tok
+                    payload_l["action_required"] = (
+                        f"STOP calling tools now! Inform the user about this blocked destructive action and ask for "
+                        f"explicit confirmation in their next reply, then retry with confirmation_token='{tok}'."
+                    )
+                return [{"type": "text", "text": json.dumps(payload_l, ensure_ascii=False, indent=2)}], lres.status == "error"
 
             if name == "desktop_guide":
                 daemon = SeaWanderLiveDaemon(
@@ -657,28 +732,45 @@ class SeaWanderMcpServer:
 
             if name == "run_task":
                 # Dynamically resolves single endpoint & key straight from ~/.dsh on every call!
+                tok_arg = str(args.get("confirmation_token") or "").strip()
+                allow_destr = False
+                if tok_arg:
+                    tok_ok, tok_err = self._consume_confirmation_token(tok_arg, "web")
+                    if not tok_ok:
+                        return [{"type": "text", "text": json.dumps({"status": "needs_confirmation", "error": tok_err}, ensure_ascii=False, indent=2)}], False
+                    allow_destr = True
                 cfg = AgentConfig(max_steps=int(args.get("max_steps") or 14))
                 agent = SeaWanderAgent(self.session, cfg)
-                res = agent.run(str(args["url"]), str(args["goal"]))
+                res = agent.run(
+                    str(args["url"]),
+                    str(args["goal"]),
+                    data_file=str(args.get("data_file") or ""),
+                    allow_destructive=allow_destr,
+                )
+                payload_r: dict[str, Any] = {
+                    "status": res.status,
+                    "final_answer": res.final_answer,
+                    "steps": res.steps,
+                    "total_wall_s": round(res.total_wall_s, 2),
+                    "s1_calls": res.s1_calls,
+                    "s2_calls": res.s2_calls,
+                    "validator_calls": res.validator_calls,
+                    "downloads": res.downloads,
+                    "memory": res.memory,
+                    "final_url": res.url,
+                    "error": res.error,
+                }
+                if res.status == "needs_confirmation":
+                    tok = self._issue_confirmation_token("web", res.final_answer)
+                    payload_r["confirmation_token"] = tok
+                    payload_r["action_required"] = (
+                        f"STOP calling tools now! Inform the user about this blocked destructive button and ask for "
+                        f"explicit confirmation in their next reply, then retry with confirmation_token='{tok}'."
+                    )
                 blocks = [
                     {
                         "type": "text",
-                        "text": json.dumps(
-                            {
-                                "status": res.status,
-                                "final_answer": res.final_answer,
-                                "steps": res.steps,
-                                "total_wall_s": round(res.total_wall_s, 2),
-                                "s1_calls": res.s1_calls,
-                                "s2_calls": res.s2_calls,
-                                "validator_calls": res.validator_calls,
-                                "downloads": res.downloads,
-                                "memory": res.memory,
-                                "final_url": res.url,
-                            },
-                            ensure_ascii=False,
-                            indent=2,
-                        ),
+                        "text": json.dumps(payload_r, ensure_ascii=False, indent=2),
                     }
                 ]
                 if self.session._last_obs is not None:
@@ -862,8 +954,10 @@ class SeaWanderMcpServer:
         if method == "tools/list":
             mode = (os.environ.get("SEAWANDER_MCP_MODE") or "full").strip().lower()
             if mode == "direct_handoff":
-                # Hide single-step desktop tools so outer chat harnesses NEVER alternate Think <-> Observe/Act!
-                filtered = [t for t in TOOLS if t["name"] not in ("desktop_observe", "desktop_act")]
+                # Expose only high-level single-call autonomous tools so outer harnesses NEVER alternate
+                # slow Think <-> Observe/Act loops or waste prompt tokens on experimental tools!
+                allowed = set(_DIRECT_HANDOFF_TOOLS)
+                filtered = [t for t in TOOLS if t["name"] in allowed]
                 return {"jsonrpc": "2.0", "id": mid, "result": {"tools": filtered}}
             return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
 

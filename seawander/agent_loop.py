@@ -21,6 +21,7 @@ from typing import Any
 
 from .browser_session import Observation, SeaWanderBrowserSession
 from .dsh_config import normalize_base_url, resolve_connection
+from .spreadsheet import format_spreadsheet_for_goal
 
 
 def load_nefon_api_key() -> str:
@@ -85,7 +86,9 @@ CRITICAL EXECUTION RULES:
 - MULTI-TAB & PAGINATION MEMORY: Whenever you see an OTP code, table rows on page 1/2/3, or important values, record them concisely in `memory_update` so you never lose facts when switching tabs or pages!
 - SELF-CORRECTION: Always read `VISIBLE ALERTS / TOASTS` and `DELTA SINCE LAST STEP`. Never repeat a failed action blindly; fix validation errors or pick an alternate control. Never click DISABLED buttons.
 - DOWNLOADS: When `NEW_DOWNLOADS` or `Downloads:` already lists the requested file, DO NOT click the download button again — set `status: "done"` immediately!
-- VERIFY BEFORE DONE: Only set `status: "done"` AFTER you see concrete confirmation in the screenshot/DOM/downloads (or after visiting every required page for extraction tasks). Put the exact requested result in `final_answer`.
+- MULTI-ROW DATA ENTRY (Excel/CSV/Tables): When entering multiple rows into a form, batch ALL fields + the Submit/Save button for ONE row in a single step, record completed rows concisely in `memory_update` (e.g. `Saved rows 1..3/6`), and NEVER set `status: "done"` until EVERY SINGLE ROW is confirmed saved on the page!
+- SAFETY GATE: Never bypass destructive actions (Delete All / Wipe / Pay / Transfer) unless explicitly authorized.
+- VERIFY BEFORE DONE: Only set `status: "done"` AFTER you see concrete confirmation in the screenshot/DOM/downloads (or after visiting every required page for extraction tasks). Put the exact requested result (including downloaded file paths and calculated totals) in `final_answer`.
 - BE ULTRA-CONCISE FOR SPEED: Keep `thought` <= 12 words, leave `memory_update` as `""` unless saving a NEW value/OTP/table row, and leave `final_answer` as `""` while `status` is `"continue"`.
 
 Respond ONLY with valid JSON matching the schema."""
@@ -340,25 +343,36 @@ class SeaWanderAgent:
             return True, "validation_alert"
         return False, "s1_fast"
 
-    def _can_fast_validate(self, goal: str, obs: Observation, proposed_ans: str) -> tuple[bool, str]:
+    def _can_fast_validate(
+        self, goal: str, obs: Observation, proposed_ans: str, has_data_file: bool = False
+    ) -> tuple[bool, str]:
         """SeaWander Smart Fast-Validator: 0ms deterministic confirmation when DOM explicitly proves completion."""
         if not self.cfg.smart_fast_validator:
             return False, ""
+        if has_data_file:
+            return False, ""
         g_lo = goal.lower()
-        # Always run full System-2 Visual Validator for multi-page arithmetic, pure canvas OCR, or open web QA
-        if obs.canvases or any(k in g_lo for k in ("sum", "total hourly", "all 3 pages", "every node", "latest version")):
+        # Always run full System-2 Visual Validator for multi-page arithmetic, multi-row data entry, pure canvas OCR, or open web QA
+        if obs.canvases or any(
+            k in g_lo
+            for k in (
+                "sum", "total", "all 3 pages", "all pages", "every node", "latest version",
+                "all rows", "excel", "xlsx", "csv", "rows to process", "nhập liệu",
+                "tất cả", "tổng", "mọi trang", "báo cáo", "phê duyệt", "otp", "pending",
+            )
+        ):
             return False, ""
         # Check for blocking errors/alerts — NEVER fast-pass if an error alert is visible!
         alert_txt = " ".join(obs.alerts).lower()
-        if any(k in alert_txt for k in ("error", "invalid", "blocked", "required", "failed")):
+        if any(k in alert_txt for k in ("error", "invalid", "blocked", "required", "failed", "lỗi")):
             return False, ""
         # If download was requested, verify file actually exists in obs.downloads
-        if "download" in g_lo:
+        if "download" in g_lo or "tải" in g_lo:
             if obs.downloads and any(d.get("bytes", 0) > 10 for d in obs.downloads):
                 return True, f"fast_verified_download({obs.downloads[0]['filename']})"
             return False, ""
         # Explicit positive confirmation alert/status in DOM!
-        if any(k in alert_txt for k in ("confirmed", "created", "approved", "saved", "live", "verified", "success")):
+        if any(k in alert_txt for k in ("confirmed", "created", "approved", "saved", "live", "verified", "success", "thành công", "đã lưu")):
             return True, f"fast_verified_status({obs.alerts[0][:60]})"
         if "added:" in obs.visible_text.lower() and "add to cart" in g_lo:
             return True, "fast_verified_cart_banner"
@@ -421,8 +435,25 @@ class SeaWanderAgent:
         corrected = str(res.get("corrected_answer", "")).strip() or proposed_answer
         return passed, reason, corrected, meta
 
-    def run(self, start_url: str, goal: str) -> TaskResult:
+    def run(
+        self,
+        start_url: str,
+        goal: str,
+        *,
+        data_file: str = "",
+        allow_destructive: bool = False,
+    ) -> TaskResult:
         t_start = time.perf_counter()
+        self.session.clear_downloads()
+        effective_goal = goal
+        effective_max_steps = self.cfg.max_steps
+        has_data_file = bool(data_file and str(data_file).strip())
+        if has_data_file:
+            table_block, nrows, _meta = format_spreadsheet_for_goal(data_file)
+            effective_goal = f"{goal}\n\n{table_block}"
+            if nrows > 0:
+                effective_max_steps = max(effective_max_steps, min(45, nrows * 3 + 6))
+
         obs = self.session.navigate(start_url)
         memory: list[str] = []
         history: list[str] = []
@@ -440,158 +471,176 @@ class SeaWanderAgent:
         final_answer = ""
         last_err: str | None = None
 
-        for step in range(1, self.cfg.max_steps + 1):
-            use_s2, reason = self._needs_system2(obs, stagnation, step, force_s2)
-            force_s2 = False
-            model = self.cfg.s2_model if use_s2 else self.cfg.s1_model
-            detail = self.cfg.s2_detail if use_s2 else self.cfg.s1_detail
-            enable_thinking = use_s2
+        orig_max_steps = self.cfg.max_steps
+        self.cfg.max_steps = effective_max_steps
+        try:
+            for step in range(1, effective_max_steps + 1):
+                use_s2, reason = self._needs_system2(obs, stagnation, step, force_s2)
+                force_s2 = False
+                model = self.cfg.s2_model if use_s2 else self.cfg.s1_model
+                detail = self.cfg.s2_detail if use_s2 else self.cfg.s1_detail
+                enable_thinking = use_s2
 
-            user_content = self._build_user_content(goal, obs, step, memory, history, nudge, detail)
-            nudge = ""
-            msgs = [
-                {"role": "system", "content": ACTOR_SYSTEM_PROMPT},
-                {"role": "user", "content": user_content},
-            ]
-            try:
-                dec, meta = self._call_llm(
-                    msgs,
-                    model=model,
-                    schema=ACTION_SCHEMA,
-                    schema_name="seawander_action",
-                    enable_thinking=enable_thinking,
-                    effort=self.cfg.s2_effort if use_s2 else None,
-                    max_tokens=1400 if use_s2 else 512,
-                )
-            except Exception as e:
-                last_err = f"step {step} LLM error: {e}"
-                if not use_s2:
-                    force_s2 = True
-                    nudge = f"Previous fast call failed to parse ({e}). Output strict JSON carefully."
-                    continue
-                final_status = "error"
-                break
-
-            if use_s2:
-                s2_calls += 1
-            else:
-                s1_calls += 1
-
-            mem_upd = str(dec.get("memory_update") or "").strip()
-            if mem_upd and mem_upd not in memory:
-                memory.append(mem_upd)
-
-            thought = str(dec.get("thought") or "")
-            status = str(dec.get("status") or "continue")
-            actions = dec.get("actions") or []
-            proposed_ans = str(dec.get("final_answer") or "").strip()
-
-            step_rec: dict[str, Any] = {
-                "step": step,
-                "brain": f"S2({reason})" if use_s2 else "S1(fast)",
-                "thought": thought,
-                "status": status,
-                "actions": actions,
-                "llm": meta,
-                "obs_clocks": obs.clocks.to_dict(),
-                "screenshot": obs.screenshot_path,
-            }
-
-            if status == "done":
-                fast_ok, fast_why = self._can_fast_validate(goal, obs, proposed_ans)
-                if fast_ok:
-                    step_rec["validator"] = {"passed": True, "reason": fast_why, "fast": True}
-                elif self.cfg.use_validator and validator_calls < 2:
-                    validator_calls += 1
-                    try:
-                        v_ok, v_reason, v_ans, v_meta = self._validate_completion(
-                            goal, proposed_ans, obs, memory, history
-                        )
-                        step_rec["validator"] = {"passed": v_ok, "reason": v_reason, "meta": v_meta}
-                        if not v_ok:
-                            trace.append(step_rec)
-                            history.append(f"Step {step}: Validator REJECTED done ({v_reason})")
-                            nudge = f"VALIDATOR REJECTED COMPLETION: {v_reason}. Fix the missing/incorrect requirement before marking done!"
-                            force_s2 = True
-                            continue
-                        proposed_ans = v_ans
-                    except Exception as ve:
-                        step_rec["validator_err"] = str(ve)
-                trace.append(step_rec)
-                final_status = "done"
-                final_answer = proposed_ans
-                break
-
-            if status == "blocked" or not actions:
-                trace.append(step_rec)
-                if status == "blocked":
-                    final_status = "blocked"
-                    final_answer = proposed_ans or thought
+                user_content = self._build_user_content(effective_goal, obs, step, memory, history, nudge, detail)
+                nudge = ""
+                msgs = [
+                    {"role": "system", "content": ACTOR_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_content},
+                ]
+                try:
+                    dec, meta = self._call_llm(
+                        msgs,
+                        model=model,
+                        schema=ACTION_SCHEMA,
+                        schema_name="seawander_action",
+                        enable_thinking=enable_thinking,
+                        effort=self.cfg.s2_effort if use_s2 else None,
+                        max_tokens=1400 if use_s2 else 640,
+                    )
+                except Exception as e:
+                    last_err = f"step {step} LLM error: {e}"
+                    if not use_s2:
+                        force_s2 = True
+                        nudge = f"Previous fast call failed to parse ({e}). Output strict JSON carefully."
+                        continue
+                    final_status = "error"
                     break
-                nudge = "You returned status='continue' with an empty actions list. Either execute the next action or set status='done'."
-                force_s2 = True
-                continue
 
-            # Loop detection before executing
-            sig = f"{obs.dom_hash}:{json.dumps(actions, sort_keys=True)}"
-            if len(action_sigs) >= 1 and action_sigs[-1] == sig:
-                stagnation += 1
-                nudge = (
-                    "LOOP DETECTED: You are repeating the EXACT same action on the unchanged page! "
-                    "Choose a DIFFERENT element, scroll, inspect alerts/modals, or try click_xy."
-                )
-                force_s2 = True
-            action_sigs.append(sig)
+                if use_s2:
+                    s2_calls += 1
+                else:
+                    s1_calls += 1
 
-            act_results, next_obs = self.session.act_batch(actions)
-            step_rec["act_results"] = act_results
-            step_rec["next_diff"] = next_obs.diff
-            trace.append(step_rec)
+                mem_upd = str(dec.get("memory_update") or "").strip()
+                if mem_upd and mem_upd not in memory:
+                    memory.append(mem_upd)
 
-            act_summary = ", ".join(
-                f"{a.get('type')}({a.get('id', a.get('x', a.get('direction', a.get('tab_index', ''))))})"
-                for a in actions
-            )
-            delta_note = ""
-            if next_obs.diff.get("new_alerts"):
-                delta_note = f" -> ALERTS={next_obs.diff['new_alerts']}"
-            elif next_obs.diff.get("no_effect"):
-                delta_note = " -> NO_EFFECT"
-            elif next_obs.diff.get("url_changed"):
-                delta_note = f" -> URL={next_obs.url}"
-            elif next_obs.diff.get("value_changes"):
-                delta_note = f" -> vals={next_obs.diff['value_changes'][:3]}"
-            history.append(f"Step {step}: [{act_summary}] ({thought[:90]}){delta_note}")
+                thought = str(dec.get("thought") or "")
+                status = str(dec.get("status") or "continue")
+                actions = dec.get("actions") or []
+                proposed_ans = str(dec.get("final_answer") or "").strip()
 
-            if next_obs.diff.get("no_effect") or any(not r.get("ok", True) for r in act_results):
-                stagnation += 1
-                if not nudge:
-                    errs = [r.get("error") for r in act_results if r.get("error")]
-                    nudge = (
-                        f"Previous action had no effect or errored ({errs or 'no pixel/DOM change'}). "
-                        "Inspect the screenshot carefully, check for modals/disabled controls/alerts/canvas coordinates, and adjust!"
+                step_rec: dict[str, Any] = {
+                    "step": step,
+                    "brain": f"S2({reason})" if use_s2 else "S1(fast)",
+                    "thought": thought,
+                    "status": status,
+                    "actions": actions,
+                    "llm": meta,
+                    "obs_clocks": obs.clocks.to_dict(),
+                    "screenshot": obs.screenshot_path,
+                }
+
+                if status == "done":
+                    fast_ok, fast_why = self._can_fast_validate(
+                        effective_goal, obs, proposed_ans, has_data_file=has_data_file
                     )
-                force_s2 = True
-            else:
-                stagnation = 0
+                    if fast_ok:
+                        step_rec["validator"] = {"passed": True, "reason": fast_why, "fast": True}
+                    elif self.cfg.use_validator and validator_calls < 2:
+                        validator_calls += 1
+                        try:
+                            v_ok, v_reason, v_ans, v_meta = self._validate_completion(
+                                effective_goal, proposed_ans, obs, memory, history
+                            )
+                            step_rec["validator"] = {"passed": v_ok, "reason": v_reason, "meta": v_meta}
+                            if not v_ok:
+                                trace.append(step_rec)
+                                history.append(f"Step {step}: Validator REJECTED done ({v_reason})")
+                                nudge = f"VALIDATOR REJECTED COMPLETION: {v_reason}. Fix the missing/incorrect requirement before marking done!"
+                                force_s2 = True
+                                continue
+                            proposed_ans = v_ans
+                        except Exception as ve:
+                            step_rec["validator_err"] = str(ve)
+                    trace.append(step_rec)
+                    final_status = "done"
+                    final_answer = proposed_ans
+                    break
 
-            # Detect prolonged same-page scroll/anchor thrashing (e.g. searching long docs) -> escalate to S2!
-            cur_base_url = next_obs.url.split("#", 1)[0]
-            only_nav_explore = all(a.get("type") in ("scroll", "click") for a in actions) and not next_obs.diff.get("value_changes") and not next_obs.diff.get("new_alerts")
-            if cur_base_url == last_base_url and only_nav_explore:
-                same_page_explore += 1
-                if same_page_explore >= 3:
+                if status == "blocked" or not actions:
+                    trace.append(step_rec)
+                    if status == "blocked":
+                        final_status = "blocked"
+                        final_answer = proposed_ans or thought
+                        break
+                    nudge = "You returned status='continue' with an empty actions list. Either execute the next action or set status='done'."
                     force_s2 = True
-                    nudge = (
-                        "PROLONGED EXPLORATION ON SAME PAGE: Pause and think carefully! "
-                        "Inspect [VIEWPORT TEXT] and the high-res screenshot — you may have scrolled past the target section "
-                        "(check TOC links like 'Basic Usage' / top of page), or the required answer may ALREADY be visible!"
-                    )
-            else:
-                same_page_explore = 0
-                last_base_url = cur_base_url
+                    continue
 
-            obs = next_obs
+                # Loop detection before executing
+                sig = f"{obs.dom_hash}:{json.dumps(actions, sort_keys=True)}"
+                if len(action_sigs) >= 1 and action_sigs[-1] == sig:
+                    stagnation += 1
+                    nudge = (
+                        "LOOP DETECTED: You are repeating the EXACT same action on the unchanged page! "
+                        "Choose a DIFFERENT element, scroll, inspect alerts/modals, or try click_xy."
+                    )
+                    force_s2 = True
+                action_sigs.append(sig)
+
+                act_results, next_obs = self.session.act_batch(actions, allow_destructive=allow_destructive)
+                step_rec["act_results"] = act_results
+                step_rec["next_diff"] = next_obs.diff
+                trace.append(step_rec)
+
+                blocked_res = next((r for r in act_results if r.get("blocked_by_safety_gate")), None)
+                if blocked_res is not None:
+                    final_status = "needs_confirmation"
+                    lbl = blocked_res.get("label") or "destructive action"
+                    final_answer = (
+                        f"SAFETY GATE: Paused before clicking destructive button '{lbl}'. "
+                        "Please confirm explicitly with the user before retrying with allow_destructive=True."
+                    )
+                    obs = next_obs
+                    break
+
+                act_summary = ", ".join(
+                    f"{a.get('type')}({a.get('id', a.get('x', a.get('direction', a.get('tab_index', ''))))})"
+                    for a in actions
+                )
+                delta_note = ""
+                if next_obs.diff.get("new_alerts"):
+                    delta_note = f" -> ALERTS={next_obs.diff['new_alerts']}"
+                elif next_obs.diff.get("no_effect"):
+                    delta_note = " -> NO_EFFECT"
+                elif next_obs.diff.get("url_changed"):
+                    delta_note = f" -> URL={next_obs.url}"
+                elif next_obs.diff.get("value_changes"):
+                    delta_note = f" -> vals={next_obs.diff['value_changes'][:3]}"
+                history.append(f"Step {step}: [{act_summary}] ({thought[:90]}){delta_note}")
+
+                if next_obs.diff.get("no_effect") or any(not r.get("ok", True) for r in act_results):
+                    stagnation += 1
+                    if not nudge:
+                        errs = [r.get("error") for r in act_results if r.get("error")]
+                        nudge = (
+                            f"Previous action had no effect or errored ({errs or 'no pixel/DOM change'}). "
+                            "Inspect the screenshot carefully, check for modals/disabled controls/alerts/canvas coordinates, and adjust!"
+                        )
+                    force_s2 = True
+                else:
+                    stagnation = 0
+
+                # Detect prolonged same-page scroll/anchor thrashing (e.g. searching long docs) -> escalate to S2!
+                cur_base_url = next_obs.url.split("#", 1)[0]
+                only_nav_explore = all(a.get("type") in ("scroll", "click") for a in actions) and not next_obs.diff.get("value_changes") and not next_obs.diff.get("new_alerts")
+                if cur_base_url == last_base_url and only_nav_explore:
+                    same_page_explore += 1
+                    if same_page_explore >= 3:
+                        force_s2 = True
+                        nudge = (
+                            "PROLONGED EXPLORATION ON SAME PAGE: Pause and think carefully! "
+                            "Inspect [VIEWPORT TEXT] and the high-res screenshot — you may have scrolled past the target section "
+                            "(check TOC links like 'Basic Usage' / top of page), or the required answer may ALREADY be visible!"
+                        )
+                else:
+                    same_page_explore = 0
+                    last_base_url = cur_base_url
+
+                obs = next_obs
+        finally:
+            self.cfg.max_steps = orig_max_steps
 
         return TaskResult(
             goal=goal,

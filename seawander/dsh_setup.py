@@ -38,6 +38,21 @@ from .dsh_config import (
 
 _CONNECTOR_IDS = ("mcp-server-seawander", "mcp-seawander", "mcp-server-skydive", "mcp-skydive")
 
+SEAWANDER_ROUTING_SUFFIX = (
+    "AUTOMATIC TOOL ROUTING FOR BROWSER & DESKTOP TASKS (SeaWander):\n"
+    "- When the user asks in natural language (Vietnamese or English) to open a website/Chrome/browser, "
+    "enter data from an Excel (.xlsx) or CSV file into a web form, filter/sum multi-page web tables, "
+    "handle popups/tabs/OTP, or download reports from a web portal: IMMEDIATELY delegate in ONE call to "
+    "`mcp__seawander__run_task` (pass the spreadsheet path in `data_file` if provided). Do NOT use `web_fetch` "
+    "or slow built-in `computer_use`/`cua_run_code` for interactive web tasks, and NEVER ask the user to manually enable SeaWander.\n"
+    "- When the user asks to operate a native desktop app (Calculator, Notes, Finder, Settings, etc.): "
+    "IMMEDIATELY call `mcp__seawander__desktop_live_task` in ONE call (never slow built-in `computer_use`).\n"
+    "- When the user asks to point out or guide where a button/setting is without clicking: call `mcp__seawander__desktop_guide`.\n"
+    "- Respect Two-Phase Safety Gate: destructive actions (Delete All / Xóa toàn bộ / Pay / Transfer) ALWAYS pause first "
+    "with `status='needs_confirmation'` and a `confirmation_token`. When paused, STOP calling tools immediately and ask the user "
+    "to explicitly confirm in their next reply before retrying with that `confirmation_token`."
+)
+
 
 def _default_mcp_command() -> str:
     # Stay inside the active venv's bin/ directory — do NOT .resolve() sys.executable (which follows the venv symlink!)
@@ -192,10 +207,16 @@ def _remove_legacy_connector_entries(entries: list[Any]) -> None:
     entries[:] = cleaned
 
 
-def _build_seawander_env(profile: str, headless: bool, artifact_dir: str) -> dict[str, str]:
+def _build_seawander_env(
+    profile: str,
+    headless: bool,
+    artifact_dir: str,
+    mcp_mode: str = "direct_handoff",
+) -> dict[str, str]:
     # Zero duplicate URL or API key here — SeaWander reads them live from ~/.dsh (Nefon provider + NEFON_API_KEY)!
     env = {
         "DSH_PROFILE": profile,
+        "SEAWANDER_MCP_MODE": mcp_mode,
         "SEAWANDER_HEADLESS": "1" if headless else "0",
         "SEAWANDER_BACKGROUND_MODE": "1",
         "SEAWANDER_SAFE_MODE": "1",
@@ -203,6 +224,42 @@ def _build_seawander_env(profile: str, headless: bool, artifact_dir: str) -> dic
     if artifact_dir:
         env["SEAWANDER_ARTIFACT_DIR"] = artifact_dir
     return env
+
+
+def _set_routing_prompt_and_cua(
+    entries: list[Any],
+    *,
+    profile: str,
+    enabled: bool,
+    disable_builtin_cua: bool = True,
+) -> None:
+    """Configure dsh system-prompt routing suffix and disable slow built-in Computer Use when SeaWander is ON."""
+    # 1. Update `system-prompt.personaSuffix` cleanly while preserving `personaPrefix`
+    existing_sp = _find_top_entry(entries, "system-prompt")
+    if enabled:
+        sp_cfg = dict(existing_sp.get("config") or {}) if isinstance(existing_sp, dict) else {}
+        if not sp_cfg.get("personaPrefix"):
+            sp_cfg["personaPrefix"] = "You are a coding agent powered by the {{model}} model."
+        sp_cfg["personaSuffix"] = SEAWANDER_ROUTING_SUFFIX
+        _upsert_top_entry(entries, {"id": "system-prompt", "config": sp_cfg})
+    elif isinstance(existing_sp, dict) and isinstance(existing_sp.get("config"), dict):
+        sp_cfg = dict(existing_sp["config"])
+        if sp_cfg.get("personaSuffix") == SEAWANDER_ROUTING_SUFFIX:
+            sp_cfg.pop("personaSuffix", None)
+        if sp_cfg.get("personaPrefix") == "You are a coding agent powered by the {{model}} model." and len(sp_cfg) == 1:
+            sp_cfg.pop("personaPrefix", None)
+        if sp_cfg:
+            existing_sp["config"] = sp_cfg
+        else:
+            entries[:] = [e for e in entries if not (isinstance(e, dict) and e.get("id") == "system-prompt")]
+
+    # 2. In GUI profiles (web/desktop), turn OFF dsh's slow built-in `ui-cua` so it never hijacks SeaWander!
+    if profile != "headless" and disable_builtin_cua:
+        if enabled:
+            existing_cua = _find_top_entry(entries, "ui-cua")
+            cua_cfg = dict(existing_cua.get("config") or {}) if isinstance(existing_cua, dict) else {}
+            cua_cfg["enabled"] = False
+            _upsert_top_entry(entries, {"id": "ui-cua", "config": cua_cfg})
 
 
 def configure_profile(
@@ -217,6 +274,8 @@ def configure_profile(
     artifact_dir: str = "",
     attach_only: bool = False,
     disable_cloud_account: bool = True,
+    mcp_mode: str = "direct_handoff",
+    disable_builtin_cua: bool = True,
 ) -> Path:
     """Non-destructively configure a `dsh` profile with dedicated `Nefon` provider (2 models) + toggleable SeaWander."""
     home = dsh_home or resolve_dsh_home()
@@ -277,8 +336,14 @@ def configure_profile(
             )
 
     # 2. Mount hidden, cleanly toggleable SeaWander MCP Connector (`Plugins -> Connectors -> seawander`)
-    seawander_env = _build_seawander_env(profile, headless=headless, artifact_dir=art)
+    seawander_env = _build_seawander_env(profile, headless=headless, artifact_dir=art, mcp_mode=mcp_mode)
     _remove_legacy_connector_entries(entries)
+    _set_routing_prompt_and_cua(
+        entries,
+        profile=profile,
+        enabled=enabled,
+        disable_builtin_cua=disable_builtin_cua,
+    )
 
     if profile != "headless":
         pkg_path = pdir / "package.json"
@@ -415,6 +480,7 @@ def set_seawander_enabled(enabled: bool, profiles: list[str] | None = None, dsh_
                         sub["disabled"] = not bool(enabled)
                         changed = True
         if changed:
+            _set_routing_prompt_and_cua(entries, profile=prof, enabled=bool(enabled), disable_builtin_cua=False)
             pfile.write_text(dump_yaml_safe(entries), encoding="utf-8")
             updated.append(prof)
     return updated
@@ -433,6 +499,8 @@ def setup_main(argv: list[str] | None = None) -> int:
     ap.add_argument("--headed", action="store_true", help="Run Playwright browser visible (default on macOS)")
     ap.add_argument("--attach-only", action="store_true", help="Only attach toggleable SeaWander Connector; keep existing LLM providers untouched")
     ap.add_argument("--keep-cloud-account", action="store_true", help="Keep DeepSeek Cloud Account provider enabled")
+    ap.add_argument("--keep-builtin-cua", action="store_true", help="Keep dsh built-in Computer Use (ui-cua) enabled alongside SeaWander")
+    ap.add_argument("--mcp-mode", choices=["direct_handoff", "full"], default="direct_handoff", help="SeaWander MCP tool surface (default: direct_handoff)")
     ap.add_argument("--disabled", action="store_true", help="Install SeaWander initially toggled OFF")
     ap.add_argument("--dsh-home", default="", help="Override DSH_HOME directory")
     args = ap.parse_args(argv)
@@ -476,6 +544,8 @@ def setup_main(argv: list[str] | None = None) -> int:
             headless=hl,
             attach_only=args.attach_only,
             disable_cloud_account=not args.keep_cloud_account,
+            mcp_mode=args.mcp_mode,
+            disable_builtin_cua=not args.keep_builtin_cua,
         )
         mode_lbl = "Plugins -> Connectors 1-click UI toggle" if prof != "headless" else "mcp-client"
         print(f"[OK] Configured {pf} (provider=Nefon [2 models], {mode_lbl}, seawander={'OFF' if args.disabled else 'ON'})")
@@ -500,7 +570,7 @@ def setup_main(argv: list[str] | None = None) -> int:
                         "transport": "stdio",
                         "command": cmd,
                         "args": [],
-                        "env": _build_seawander_env("web", headless=is_hl, artifact_dir=str(Path.home() / ".seawander" / "artifacts")),
+                        "env": _build_seawander_env("web", headless=is_hl, artifact_dir=str(Path.home() / ".seawander" / "artifacts"), mcp_mode=args.mcp_mode),
                         "toolCallTimeoutMs": 180000,
                         "startupTimeoutMs": 30000,
                         "toolLoading": "eager",

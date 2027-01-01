@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seawander"
-version = "1.1.0"
+version = "1.1.1"
 description = "SeaWander v1.1 — 100% Server-Centric Skydive-Class Continuous Desktop CUA (Binary WS + AAPT 8ms Reflex + Direct Control Plane) + Web + Blender 3D for Nefon DeepSeek-V4.1-Flash"
 readme = "README.md"
 license = "MIT"

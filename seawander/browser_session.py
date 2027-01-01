@@ -10,6 +10,7 @@ import io
 import json
 import os
 import platform
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +23,15 @@ from playwright.sync_api import Browser, BrowserContext, Download, Page, Playwri
 
 DOM_ENGINE_PATH = Path(__file__).with_name("dom_engine.js")
 DOM_ENGINE_JS = DOM_ENGINE_PATH.read_text(encoding="utf-8")
+
+WEB_DESTRUCTIVE_LABEL_RE = re.compile(
+    r"\b(delete\s+all|delete\s+permanently|empty\s+trash|wipe\s+all|wipe\s+database|"
+    r"purge\s+all|erase\s+all|drop\s+database|reset\s+all|destroy|confirm\s+payment|"
+    r"pay\s+now|wire\s+transfer|send\s+money|place\s+order)\b|"
+    r"(xóa\s+toàn\s+bộ|xóa\s+tất\s+cả|xóa\s+vĩnh\s+viễn|hủy\s+toàn\s+bộ|"
+    r"thanh\s+toán\s+ngay|chuyển\s+khoản\s+ngay)",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -127,7 +137,10 @@ class Observation:
             )
             sections.append(f"Tabs ({len(self.tabs)}, active={self.active_tab}): {t_str}")
         if self.downloads:
-            d_str = ", ".join(f"{d['filename']} ({d['bytes']}B)" for d in self.downloads)
+            d_str = ", ".join(
+                f"{d['filename']} ({d['bytes']}B -> {d.get('path', '')})" if d.get("path") else f"{d['filename']} ({d['bytes']}B)"
+                for d in self.downloads
+            )
             sections.append(f"Downloads: {d_str}")
         if self.modals:
             m_str = " | ".join(m["text"][:100] for m in self.modals)
@@ -191,8 +204,10 @@ class SeaWanderBrowserSession:
         jpeg_quality: int = 86,
         cdp_url: str | None = None,
         user_data_dir: str | None = None,
+        safe_mode: bool = True,
     ):
         self.viewport = viewport
+        self.safe_mode = safe_mode
         if headless is None:
             env_hl = (os.environ.get("SEAWANDER_HEADLESS") or os.environ.get("SKYDIVE_HEADLESS") or "1").strip().lower()
             self.headless = env_hl not in ("0", "false", "no", "off")
@@ -331,6 +346,10 @@ class SeaWanderBrowserSession:
             self._active_idx = 0
         self._active_idx = max(0, min(self._active_idx, len(self._pages) - 1))
         return self._pages[self._active_idx]
+
+    def clear_downloads(self) -> None:
+        """Reset recorded downloads before starting a fresh autonomous task."""
+        self._downloads = []
 
     def close(self) -> None:
         try:
@@ -696,7 +715,7 @@ class SeaWanderBrowserSession:
                 return e
         return None
 
-    def _execute_one(self, act: dict[str, Any]) -> dict[str, Any]:
+    def _execute_one(self, act: dict[str, Any], allow_destructive: bool = False) -> dict[str, Any]:
         p = self.page
         kind = str(act.get("type") or act.get("action") or "").strip().lower()
         self._last_highlight_rect = None
@@ -756,6 +775,22 @@ class SeaWanderBrowserSession:
             if act.get("relative"):
                 x = x * self.viewport[0] / 1000.0
                 y = y * self.viewport[1] / 1000.0
+            if self.safe_mode and not allow_destructive and self._last_obs is not None:
+                for el in self._last_obs.elements:
+                    rx, ry, rw, rh = el.get("rect", [0, 0, 0, 0])
+                    if rx <= x <= rx + rw and ry <= y <= ry + rh:
+                        lbl = str(el.get("label") or "").strip()
+                        if lbl and WEB_DESTRUCTIVE_LABEL_RE.search(lbl):
+                            return {
+                                "ok": False,
+                                "action": "click_xy",
+                                "label": lbl,
+                                "blocked_by_safety_gate": True,
+                                "error": (
+                                    f"SAFETY GATE: Blocked click_xy on destructive button '{lbl}'. "
+                                    "Ask the user for explicit confirmation before retrying."
+                                ),
+                            }
             self._last_highlight_rect = [int(x) - 18, int(y) - 18, 36, 36]
             p.mouse.click(x, y)
             return {"ok": True, "action": "click_xy", "x": round(x, 1), "y": round(y, 1)}
@@ -770,6 +805,20 @@ class SeaWanderBrowserSession:
                 self._last_highlight_rect = list(meta["rect"])
 
             if kind == "click":
+                if self.safe_mode and not allow_destructive and meta:
+                    lbl = str(meta.get("label") or "").strip()
+                    if lbl and WEB_DESTRUCTIVE_LABEL_RE.search(lbl):
+                        return {
+                            "ok": False,
+                            "action": "click",
+                            "id": sid,
+                            "label": lbl,
+                            "blocked_by_safety_gate": True,
+                            "error": (
+                                f"SAFETY GATE: Blocked click on destructive button '{lbl}'. "
+                                "Ask the user for explicit confirmation before calling again with allow_destructive=True."
+                            ),
+                        }
                 return self._self_healing_click(sid, meta)
             if kind == "hover":
                 return self._self_healing_hover(sid, meta)
@@ -902,12 +951,14 @@ class SeaWanderBrowserSession:
         # For custom comboboxes (<button role="combobox">), click it to open listbox!
         return self._self_healing_click(sid, meta)
 
-    def act_batch(self, actions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], Observation]:
-        """Execute 1..N batched actions, stopping early if navigation/new-tab/error occurs."""
+    def act_batch(
+        self, actions: list[dict[str, Any]], allow_destructive: bool = False
+    ) -> tuple[list[dict[str, Any]], Observation]:
+        """Execute 1..N batched actions, stopping early if navigation/new-tab/error/safety-gate occurs."""
         t0 = time.perf_counter()
         results: list[dict[str, Any]] = []
         for idx, act in enumerate(actions):
-            res = self._execute_one(act)
+            res = self._execute_one(act, allow_destructive=allow_destructive)
             results.append(res)
             if not res.get("ok"):
                 break

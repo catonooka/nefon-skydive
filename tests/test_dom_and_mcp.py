@@ -282,7 +282,8 @@ def test_mcp_protocol() -> None:
 
         r1 = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
         assert r1["result"]["serverInfo"]["name"] == "seawander"
-        assert r1["result"]["serverInfo"]["version"] == "1.1.0"
+        assert r1["result"]["serverInfo"]["version"] == "1.1.1"
+        assert "MANDATORY AUTO-ROUTING POLICY" in r1["result"]["instructions"]
         r2 = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tnames = [t["name"] for t in r2["result"]["tools"]]
         expected_tools = {
@@ -304,15 +305,15 @@ def test_mcp_protocol() -> None:
         rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "close", "arguments": {}}})
         print(f"[OK] Unified MCP JSON-RPC stdio server verified ({len(tnames)} tools, native image block={len(blocks[1]['data'])} b64 chars)")
 
-        # Verify SH-5 SEAWANDER_MCP_MODE=direct_handoff hides single-step desktop_observe/desktop_act!
+        # Verify SEAWANDER_MCP_MODE=direct_handoff exposes ONLY the 5 focused autonomous tools!
         import os as _os
         _os.environ["SEAWANDER_MCP_MODE"] = "direct_handoff"
         try:
             direct_srv = SeaWanderMcpServer(desktop_backend=MockRetinaMacBackend())
             d_list = direct_srv.handle_message({"jsonrpc": "2.0", "id": 99, "method": "tools/list"})
             d_names = {t["name"] for t in d_list["result"]["tools"]}
-            assert "desktop_live_task" in d_names and "desktop_observe" not in d_names and "desktop_act" not in d_names, d_names
-            print(f"[OK] SH-5 SEAWANDER_MCP_MODE=direct_handoff verified ({len(d_names)} tools, single-step desktop tools hidden)")
+            assert d_names == {"run_task", "desktop_live_task", "desktop_guide", "desktop_apps", "close"}, d_names
+            print(f"[OK] SEAWANDER_MCP_MODE=direct_handoff verified ({len(d_names)} focused autonomous tools, zero single-step/3D noise)")
         finally:
             _os.environ.pop("SEAWANDER_MCP_MODE", None)
     finally:
@@ -403,6 +404,12 @@ def test_single_endpoint_and_toggle() -> None:
         assert "other-mcp:" in web_txt and "mcp-server-seawander" in web_txt
         assert "mcp-server-skydive" not in web_txt
         assert "test-nefon-key-123" not in web_txt
+        assert "SEAWANDER_MCP_MODE: direct_handoff" in web_txt
+        # Verify dsh built-in slow ui-cua is cleanly disabled on web profile + auto-routing personaSuffix injected!
+        ui_cua = next((e for e in web_patch if isinstance(e, dict) and e.get("id") == "ui-cua"), None)
+        assert ui_cua is not None and ui_cua["config"]["enabled"] is False, ui_cua
+        sp_entry = next((e for e in web_patch if isinstance(e, dict) and e.get("id") == "system-prompt"), None)
+        assert sp_entry is not None and "mcp__seawander__run_task" in sp_entry["config"]["personaSuffix"], sp_entry
 
         # Verify stripping `-unbound` for internal CUA S1/S2 loops preserves CUDA-Graph sidecar baking!
         (dsh_home / "profiles" / "web" / "cordis.patch.yml").write_text(
@@ -421,14 +428,65 @@ def test_single_endpoint_and_toggle() -> None:
         set_seawander_enabled(False, dsh_home=dsh_home)
         st1 = get_seawander_profile_status(dsh_home=dsh_home)
         assert st1["web"]["enabled"] is False and st1["headless"]["enabled"] is False, st1
+        web_off_txt = (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8")
+        assert "AUTOMATIC TOOL ROUTING FOR BROWSER" not in web_off_txt
         set_seawander_enabled(True, dsh_home=dsh_home)
         st2 = get_seawander_profile_status(dsh_home=dsh_home)
         assert st2["web"]["enabled"] is True and st2["headless"]["enabled"] is True, st2
-        print("[OK] Dedicated Nefon provider (2 models, zero DEEPSEEK_API_KEY collision, legacy cleanup) + SeaWander live ON/OFF toggle verified")
+        web_on_txt = (dsh_home / "profiles" / "web" / "cordis.patch.yml").read_text(encoding="utf-8")
+        assert "AUTOMATIC TOOL ROUTING FOR BROWSER" in web_on_txt
+        print("[OK] Dedicated Nefon provider (2 models, zero DEEPSEEK_API_KEY collision, legacy cleanup) + SeaWander live ON/OFF toggle + auto-routing verified")
+
+
+def test_spreadsheet_and_web_safety_gate() -> None:
+    import tempfile
+    from seawander.spreadsheet import format_spreadsheet_for_goal, load_spreadsheet_rows, write_xlsx
+
+    with tempfile.TemporaryDirectory() as td:
+        xp = Path(td) / "hoa_don_vn.xlsx"
+        write_xlsx(
+            xp,
+            headers=["MaHD", "KhachHang", "SoTien", "DanhMuc"],
+            rows=[
+                ["HD-001", "Nguyễn Văn Minh", 1250000, "Phần mềm"],
+                ["HD-002", "Công ty TNHH Ánh Dương", 4800000, "Hạ tầng"],
+            ],
+            sheet_name="HoaDon",
+        )
+        headers, rows, meta = load_spreadsheet_rows(xp)
+        assert headers == ["MaHD", "KhachHang", "SoTien", "DanhMuc"], headers
+        assert len(rows) == 2 and rows[0]["KhachHang"] == "Nguyễn Văn Minh" and rows[0]["SoTien"] == "1250000", rows
+        assert meta["sheet"] == "HoaDon"
+        txt, n, _ = format_spreadsheet_for_goal(xp)
+        assert n == 2 and "Công ty TNHH Ánh Dương" in txt and "Row 2/2" in txt
+
+        # Verify CSV BOM UTF-8 as well
+        cp = Path(td) / "orders.csv"
+        cp.write_text("\ufeffID,Customer,Amount\nORD-1,Trần Thị Hoa,950000\n", encoding="utf-8")
+        _, crows, _ = load_spreadsheet_rows(cp)
+        assert len(crows) == 1 and crows[0]["Customer"] == "Trần Thị Hoa", crows
+        print("[OK] Zero-dependency .xlsx & .csv Vietnamese UTF-8 spreadsheet reader/writer verified")
+
+    # Verify Two-Phase Safety Gate token lifecycle (forged rejected, immediate same-turn replay rejected, delayed accepted)
+    mcp_sg = SeaWanderMcpServer(desktop_backend=MockRetinaMacBackend())
+    mcp_sg._min_confirm_delay_s = 0.08
+    ok_forged, err_forged = mcp_sg._consume_confirmation_token("FAKE-TOKEN", "web")
+    assert not ok_forged and "Invalid" in err_forged
+    tok = mcp_sg._issue_confirmation_token("web", "Xóa toàn bộ dữ liệu")
+    ok_fast, err_fast = mcp_sg._consume_confirmation_token(tok, "web")
+    assert not ok_fast and "same turn" in err_fast
+    import time as _time
+    _time.sleep(0.1)
+    ok_good, err_good = mcp_sg._consume_confirmation_token(tok, "web")
+    assert ok_good and err_good == ""
+    ok_reuse, _ = mcp_sg._consume_confirmation_token(tok, "web")
+    assert not ok_reuse, "Confirmation token must be single-use!"
+    print("[OK] Two-Phase Safety Gate confirmation_token anti-bypass & single-use verified")
 
 
 if __name__ == "__main__":
     test_single_endpoint_and_toggle()
+    test_spreadsheet_and_web_safety_gate()
     test_desktop_engine()
     test_dom_engine()
     test_mcp_protocol()
