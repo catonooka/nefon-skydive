@@ -39,6 +39,12 @@ from .dsh_config import (
 _CONNECTOR_IDS = ("mcp-server-seawander", "mcp-seawander", "mcp-server-skydive", "mcp-skydive")
 
 SEAWANDER_ROUTING_SUFFIX = (
+    "DEPTH & THOROUGHNESS POLICY (ADAPTIVE TO COMPLEXITY):\n"
+    "- Simple/factual questions or quick 1-line commands -> answer directly and concisely.\n"
+    "- Plans (`/plan`, `lên plan`, `lập kế hoạch`, `thiết kế`), system upgrades, root-cause investigations, "
+    "CRUD/multi-file implementations, or UI/API/database specs -> NEVER merely paraphrase the user's request! "
+    "Think thoroughly and deliver concrete, deeply detailed architecture, exact data/API contracts, UI states & interactions, "
+    "edge cases, failure/rollback handling, and an explicit automated test/verification plan.\n\n"
     "AUTOMATIC TOOL ROUTING FOR BROWSER & DESKTOP TASKS (SeaWander):\n"
     "- When the user asks in natural language (Vietnamese or English) to open a website/Chrome/browser, "
     "enter data from an Excel (.xlsx) or CSV file into a web form, filter/sum multi-page web tables, "
@@ -316,7 +322,7 @@ def configure_profile(
                 "config": {
                     "provider": "nefon",
                     "model": "deepseek-v4.1-flash",
-                    "reasoningEffort": "low",
+                    "reasoningEffort": "high",
                 },
             },
         )
